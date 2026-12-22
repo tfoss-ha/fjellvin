@@ -102,10 +102,11 @@ function json(data: unknown, status = 200): Response {
   });
 }
 
-async function fetchVM(path: string, cacheKey: string): Promise<Response> {
-  // Sjekk hurtigcache (Cache API).
-  const cache = caches.open('fjellvin');
-  const cached = await cache.match(cacheKey);
+async function fetchVM(path: string): Promise<Response> {
+  // Sjekk hurtigcache (Cache API). Nøkkelen er den fullstelige Vinmonopolet-URL-en.
+  const cacheUrl = `${VM_BASE}${path}`;
+  const cache = await caches.open('fjellvin');
+  const cached = await cache.match(cacheUrl);
   if (cached) {
     const cachedAt = Number(cached.headers.get('X-Cached-At') ?? 0);
     if (Date.now() - cachedAt < CACHE_TTL_MS) {
@@ -140,7 +141,7 @@ async function fetchVM(path: string, cacheKey: string): Promise<Response> {
   const toCache = new Response(JSON.stringify(data), {
     headers: { 'Content-Type': 'application/json', 'X-Cached-At': String(Date.now()) },
   });
-  await cache.put(cacheKey, toCache);
+  await cache.put(cacheUrl, toCache);
   return response;
 }
 
@@ -167,18 +168,19 @@ export default {
       if (!q) return json({ error: 'Mangler søkeord (q)' }, 400);
 
       const path = `/search?query=${encodeURIComponent(q)}&size=${max}`;
-      const res = await fetchVM(path, `search:${q.toLowerCase()}:${max}`);
+      const res = await fetchVM(path);
       const data = (await res.json()) as { products?: RawProduct[] };
       const products = (data.products ?? [])
         .map(normalize)
-        .filter((p): p is NormalizedProduct => p !== null);
+        .filter((p): p is NormalizedProduct => p !== null)
+        .slice(0, max);
       return json({ products });
     }
 
     const barcodeMatch = url.pathname.match(/^\/barcode\/(\d{6,14})$/);
     if (barcodeMatch) {
       const ean = barcodeMatch[1];
-      const res = await fetchVM(`/barCodeSearch/${ean}`, `barcode:${ean}`);
+      const res = await fetchVM(`/barCodeSearch/${ean}`);
       const data = (await res.json()) as { product?: RawProduct } & RawProduct;
       // Endpointet kan svare med {product: ...} eller direkte produktobjekt.
       const raw = data.product ?? (data.code ? (data as RawProduct) : null);

@@ -49,6 +49,10 @@ Resultat landet i `dist/`.
 
 Vinmonopolet blokkerer direkte kall fra nettlesere, så appen bruker en liten proxy (Cloudflare Worker, gratis).
 
+**Worker-URL (allerede deployet):** `https://fjellvin-proxy.fjellvin-proxy.workers.dev`
+
+Lim inn denne URL-en i appen: **Innstillinger → Vinmonopolet-tilkobling → Lagre → Test tilkobling**.
+
 1. Logg inn på [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages → Create → Create Worker**.
 2. Åpne filen `worker/src/index.ts` i prosjektet, kopier **all kode** og lim inn i Worker-editoren → **Deploy**.
 3. Gi workeren et navn (f.eks. `fjellvin-proxy`) – du får en URL som `https://fjellvin-proxy.<ditt-navn>.workers.dev`.
