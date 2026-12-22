@@ -1,0 +1,49 @@
+import Dexie, { type Table } from 'dexie';
+import type { Wine } from '../types/wine';
+
+export class FjellVinDB extends Dexie {
+  wines!: Table<Wine, number>;
+
+  constructor() {
+    super('FjellVinDB');
+    this.version(1).stores({
+      wines: '++id, name, wineType, country, region, vintage, barcode, updatedAt',
+    });
+  }
+}
+
+export const db = new FjellVinDB();
+
+export type NewWine = Omit<Wine, 'id' | 'createdAt' | 'updatedAt'>;
+
+export async function addWine(wine: NewWine): Promise<number> {
+  const now = new Date().toISOString();
+  return db.wines.add({ ...wine, createdAt: now, updatedAt: now });
+}
+
+export async function updateWine(id: number, changes: Partial<Wine>): Promise<void> {
+  await db.wines.update(id, { ...changes, updatedAt: new Date().toISOString() });
+}
+
+export async function deleteWine(id: number): Promise<void> {
+  await db.wines.delete(id);
+}
+
+/** Øk eller reduser antall flasker (goer aldri under 0). */
+export async function adjustQuantity(id: number, delta: number): Promise<void> {
+  await db.transaction('rw', db.wines, async () => {
+    const wine = await db.wines.get(id);
+    if (wine) {
+      const next = Math.max(0, wine.quantity + delta);
+      await db.wines.update(id, { quantity: next, updatedAt: new Date().toISOString() });
+    }
+  });
+}
+
+export async function findByBarcode(barcode: string): Promise<Wine | undefined> {
+  return db.wines.where('barcode').equals(barcode).first();
+}
+
+export async function clearAll(): Promise<void> {
+  await db.wines.clear();
+}

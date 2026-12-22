@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+@theme {
+  --color-wine: #722f37;
+  --color-wine-light: #a34a58;
+  --color-wine-dark: #4e1f26;
+  --color-cream: #f5efe4;
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  @apply bg-stone-950 text-stone-100 antialiased;
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  overscroll-behavior-y: none;
+}
+
+* {
+  -webkit-tap-highlight-color: transparent;
+}

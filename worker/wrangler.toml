@@ -1,0 +1,6 @@
+name = "fjellvin-proxy"
+main = "src/index.ts"
+compatibility_date = "2026-12-01"
+
+# Ingen hemmeligheter nødvendig: workeren bruker Vinmonopolets åpne
+# nettside-endepunkter som ikke krever API-nøkkel.
