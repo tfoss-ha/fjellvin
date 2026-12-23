@@ -126,6 +126,6 @@ Du kan da:
 
 ## Husk før innsending
 
-- [ ] Bytt `SETTINN-EPOST@EKSEMPEL.NO` i `public/privacy.html` mot reell e-post og push
+- [x] Bytt `SETTINN-EPOST@EKSEMPEL.NO` i `public/privacy.html` mot reell e-post og push ✅ (tbfoss@icloud.com)
 - [ ] Ny 1.0.0-build fra Codemagic
 - [ ] Skjermbilder fra iPhone
