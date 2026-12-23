@@ -10,9 +10,6 @@ workflows:
     integrations:
       app_store_connect: fjellvin
     environment:
-      ios_signing:
-        distribution_type: app_store
-        bundle_identifier: no.tfoss.fjellvin
       vars:
         XCODE_WORKSPACE: "App.xcworkspace"
         XCODE_SCHEME: "App"
