@@ -1,0 +1,59 @@
+# FjellVin iOS-pipeline: bygger appen og laster opp til TestFlight.
+# Krejs kun manuelt (workflow_dispatch) for aa spare macOS-minutter.
+name: iOS TestFlight
+
+on:
+  workflow_dispatch:
+    inputs:
+      notes:
+        description: "Notater til TestFlight (valgfritt)"
+        required: false
+        default: ""
+
+concurrency:
+  group: ios-testflight
+  cancel-in-progress: false
+
+jobs:
+  testflight:
+    name: Bygg og send til TestFlight
+    runs-on: macos-14
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Sette opp Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Installere avhengigheter
+        run: npm ci
+
+      - name: Bygge web-app
+        run: npm run build
+
+      - name: Synkronisere Capacitor
+        run: npx cap sync ios
+
+      - name: Sette opp Ruby
+        uses: ruby/setup-ruby@v1
+        with:
+          working-directory: ios
+          bundler-cache: true
+
+      - name: Last opp til TestFlight
+        working-directory: ios
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8_BASE64: ${{ secrets.ASC_KEY_P8_BASE64 }}
+          ASC_KEY_PATH: ${{ runner.temp }}/AuthKey.p8
+        run: |
+          echo "$ASC_KEY_P8_BASE64" | base64 --decode > "$ASC_KEY_PATH"
+          export BUILD_NUMBER="${GITHUB_RUN_NUMBER}"
+          export MARKETING_VERSION="$(node -p "require('../package.json').version")"
+          export RELEASE_NOTES="${{ github.event.inputs.notes }}"
+          bundle exec fastlane beta

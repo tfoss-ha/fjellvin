@@ -8,3 +8,8 @@ worker/.wrangler
 worker/.dev.vars
 ios/App/App/public
 ios/App/CapApp-SPM/symlinks
+ios/certs
+ios/profiles
+ios/*.ipa
+ios/export
+ios/fastlane/report.xml

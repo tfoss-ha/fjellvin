@@ -1,0 +1,80 @@
+# FjellVin – iOS-lane for TestFlight.
+# Autheerer mot App Store Connect med API-nokkel (ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH).
+# Oppretter app-record, signeringssertifikat og provisioning-profil automatisk.
+
+default_platform(:ios)
+
+platform :ios do
+  desc "Bygg FjellVin og last opp til TestFlight"
+  lane :beta do
+    setup_ci
+
+    api_key_path = ENV["ASC_KEY_PATH"]
+    key_id = ENV["ASC_KEY_ID"]
+    issuer_id = ENV["ASC_ISSUER_ID"]
+    app_id = "no.tfoss.fjellvin"
+
+    # Autentiser og opprett app-record i App Store Connect foerste gang.
+    appstore_connect(
+      api_key_path: api_key_path,
+      key_id: key_id,
+      issuer_id: issuer_id,
+      create_app: true,
+      app_identifier: app_id,
+      app_name: "FjellVin",
+      primary_locale: "nb",
+      sku_unique_id: app_id,
+    )
+
+    # Signering: opprett App Store-fordelingssertifikat og profil hoeyre automatiske.
+    cert(
+      api_key_path: api_key_path,
+      key_id: key_id,
+      issuer_id: issuer_id,
+      type: "appstore",
+      output_path: "certs",
+      username: key_id,
+    )
+
+    sigh(
+      api_key_path: api_key_path,
+      key_id: key_id,
+      issuer_id: issuer_id,
+      app_identifier: app_id,
+      type: "appstore",
+      output_path: "profiles",
+      force: true,
+      username: key_id,
+    )
+
+    # Versjon: MARKETING_VERSION fra package.json, BUILD_NUMBER = Go-run-nummer.
+    if ENV["MARKETING_VERSION"] && !ENV["MARKETING_VERSION"].empty?
+      increment_version_number(version_number: ENV["MARKETING_VERSION"])
+    end
+    if ENV["BUILD_NUMBER"] && !ENV["BUILD_NUMBER"].empty?
+      increment_build_number(build_number: ENV["BUILD_NUMBER"])
+    end
+
+    build_app(
+      workspace: "App.xcworkspace",
+      scheme: "App",
+      configuration: "Release",
+      export_method: "app-store",
+      clean: true,
+      export_options: {
+        compileBitcode: false,
+        uploadBitcode: false,
+      },
+    )
+
+    upload_to_testflight(
+      api_key_path: api_key_path,
+      key_id: key_id,
+      issuer_id: issuer_id,
+      skip_submission: true,
+      skip_waiting_for_build_processing: true,
+      distribute_external: false,
+      changelog: ENV["RELEASE_NOTES"],
+    )
+  end
+end
