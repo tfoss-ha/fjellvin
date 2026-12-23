@@ -1,0 +1,59 @@
+# Codemagic workflow for FjellVin (Capacitor + React)
+# Bygger iOS-app og publiserer til TestFlight.
+# Dokumentasjon: https://docs.codemagic.io/yaml-quick-start/building-an-ionic-app
+
+workflows:
+  fjellvin-ios-testflight:
+    name: FjellVin iOS TestFlight
+    max_build_duration: 30
+    instance_type: mac_mini_m2
+    integrations:
+      app_store_connect: fjellvin
+    environment:
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: no.tfoss.fjellvin
+      vars:
+        XCODE_WORKSPACE: "App.xcworkspace"
+        XCODE_SCHEME: "App"
+        APP_STORE_APPLE_ID: 6851308496
+      node: 20
+      xcode: latest
+      cocoapods: default
+    triggering:
+      events: []          # Vi starter builds manuelt fra Codemagic-UI
+    scripts:
+      - name: Installer avhengigheter
+        script: |
+          npm ci
+      - name: Bygg web-app
+        script: |
+          npm run build
+      - name: Synkroniser Capacitor
+        script: |
+          npx cap sync ios
+      - name: Cocoapods installasjon
+        script: |
+          cd ios/App && pod install
+      - name: Sett opp kodesignering
+        script: |
+          xcode-project use-profiles
+      - name: Inkrementer build-nummer
+        script: |
+          cd ios/App
+          agvtool new-version -all $(($BUILD_NUMBER))
+          agvtool new-marketing-version "0.2.2"
+      - name: Bygg .ipa for distribusjon
+        script: |
+          xcode-project build-ipa \
+            --workspace "ios/App/$XCODE_WORKSPACE" \
+            --scheme "$XCODE_SCHEME"
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        api_key: fjellvin
+        submit_to_testflight: true
+        # TestFlight-prosesseringen tar 5-15 min; vi venter ikke på den her.
+        wait_for_processing: false
