@@ -13,3 +13,4 @@ ios/profiles
 ios/*.ipa
 ios/export
 ios/fastlane/report.xml
+*.p8
