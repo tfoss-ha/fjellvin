@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="no">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Personvernerklæring – FjellVin</title>
+  <style>
+    :root { color-scheme: dark; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #12151a; color: #e8e6e3; max-width: 720px;
+      margin: 0 auto; padding: 32px 20px 64px; line-height: 1.65;
+    }
+    h1 { font-size: 26px; margin-bottom: 4px; }
+    h2 { font-size: 18px; margin-top: 32px; color: #d4a373; }
+    a { color: #d4a373; }
+    .oppdatert { color: #9aa0a6; font-size: 14px; margin-top: 0; }
+    .boks { background: #1a1e24; border: 1px solid #2a2f36; border-radius: 10px; padding: 14px 18px; margin: 16px 0; }
+    footer { margin-top: 48px; color: #9aa0a6; font-size: 13px; }
+  </style>
+</head>
+<body>
+  <h1>Personvernerklæring for FjellVin</h1>
+  <p class="oppdatert">Sist oppdatert: 23. desember 2026</p>
+
+  <p>
+    FjellVin er en app for å holde styr på ditt eget vinlager. Verdien av erklæringen er ærlig og
+    enkel: <strong>appen samler ikke inn persondata om deg, og sender ikke dine data til noen av
+    våre servere – fordi vi ikke har noen servere.</strong>
+  </p>
+
+  <h2>1. Hvor dataene lagres</h2>
+  <p>
+    Alt innhold du legger inn i appen – vinnavn, årgang, pris, plassering, notater – lagres
+    <strong>kun lokalt på din enhet</strong> (i enhetens interne database). Appen krever ingen
+    konto og innlogging, og vi har ingen tjenere som mottar, lagrer eller behandler dataene dine.
+  </p>
+
+  <h2>2. Nettverkstrafikk</h2>
+  <p>
+    Når du søker etter vin i Vinmonopolet eller skanner en strekkode, sender appen
+    <strong>søketeksten eller strekkodenummeret</strong> til Vinmonopolets åpne offentlig
+    endepunkter, via en åpen Cloudflare Worker-proxy. Det følger ingen personlige identifikatorer
+    med søket. Proxyen cacher bare offentlige produktsvar i inntil en time og lagrer ikke
+    persondata. Cloudflare kan teknisk logge IP-adresser i samsvar med vanlig driftspraksis.
+  </p>
+
+  <h2>3. Kamera</h2>
+  <p>
+    Appen ber om tilgang til kameraet <strong>kun</strong> for strekkode-skanneren. Ingen bilder
+    lagres eller sendes; kun det avkodede nummeret brukes opp mot Vinmonopolet-oppslaget.
+  </p>
+
+  <h2>4. Ingen sporing, ingen annonser</h2>
+  <p>
+    FjellVin inneholder ingen analyseverktøy, ingen sporing, ingen annonser og ingen
+    tredjeparts SDK-er.
+  </p>
+
+  <h2>5. Eksport og sikkerhetskopi</h2>
+  <p>
+    Når du velger eksport/import i Innstillinger, opprettes en JSON-fil som <strong>du</strong>
+    kontrollerer og selv velger å lagre eller dele. Filen forlates ikke av appen.
+  </p>
+
+  <h2>6. Barn</h2>
+  <p>
+    Appen retter seg mot voksne som vil administrere sitt eget vinlager. Den samler ikke inn data
+    fra barn og inneholder ingen egenskaper rettet mot barn.
+  </p>
+
+  <h2>7. Endringer i denne erklæringen</h2>
+  <p>
+    Hvis erklæringen oppdateres (for eksempel ved nye appfunksjoner), vil datoen øverst på denne
+    siden bli endret. Vesentlige endringer annonseres i appens release-notater.
+  </p>
+
+  <h2>8. Kontakt</h2>
+  <div class="boks">
+    Spørsmål om personvern eller om appen for øvrig:<br>
+    <strong>SETTINN-EPOST@EKSEMPEL.NO</strong>
+  </div>
+
+  <footer>
+    FjellVin – personlig vinlager-app.
+  </footer>
+</body>
+</html>

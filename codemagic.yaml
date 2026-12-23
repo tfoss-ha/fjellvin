@@ -49,7 +49,7 @@ workflows:
         script: |
           cd ios/App
           agvtool new-version -all $(($BUILD_NUMBER))
-          agvtool new-marketing-version "0.2.2"
+          agvtool new-marketing-version "1.0.0"
       - name: Bygg .ipa for distribusjon
         script: |
           xcode-project build-ipa \
