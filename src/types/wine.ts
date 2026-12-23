@@ -51,6 +51,8 @@ export interface Wine {
   quantity: number;
   /** Hylle / kasse i kjelleren. */
   location?: string;
+  /** ID på stedet (locations) vinen oppbevares på. */
+  placeId?: number;
   barcode?: string;
   articleNumber?: string;
   /**lenk til produktssida i Vinmonopolet. */
@@ -63,6 +65,13 @@ export interface Wine {
   rating?: number;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Et sted viner oppbevares (f.eks. «Hyttakjelleren», «Stuehyllen»). */
+export interface Location {
+  id?: number;
+  name: string;
+  createdAt: string;
 }
 
 /** Normalisert produkt fra Vinmonopolet (via worker). */

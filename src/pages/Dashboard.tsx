@@ -1,16 +1,22 @@
-import { useMemo } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
 import { db } from '../db/database';
 import { WINE_TYPES, type Wine } from '../types/wine';
 import { formatNOK, formatNumber } from '../lib/format';
-import { IconPlus, IconWine } from '../components/Icons';
+import { isTotalHidden, setTotalHidden } from '../lib/settings';
+import { IconPlus, IconWine, IconEye, IconEyeOff } from '../components/Icons';
 
 interface Stats {
   totalBottles: number;
   totalValue: number;
   uniqueCount: number;
   byType: Map<string, number>;
+}
+
+interface PlaceStats {
+  bottles: number;
+  value: number;
 }
 
 function computeStats(wines: Wine[]): Stats {
@@ -26,9 +32,32 @@ function computeStats(wines: Wine[]): Stats {
   return { totalBottles, totalValue, uniqueCount: wines.length, byType };
 }
 
-function StatCard({ label, value, big = false }: { label: string; value: string; big?: boolean }) {
+function computeByPlace(wines: Wine[]): Map<number | 'none', PlaceStats> {
+  const map = new Map<number | 'none', PlaceStats>();
+  for (const w of wines) {
+    const key = w.placeId ?? 'none';
+    const entry = map.get(key) ?? { bottles: 0, value: 0 };
+    entry.bottles += w.quantity;
+    entry.value += (w.price ?? 0) * w.quantity;
+    map.set(key, entry);
+  }
+  return map;
+}
+
+function StatCard({
+  label,
+  value,
+  big = false,
+  action,
+}: {
+  label: string;
+  value: string;
+  big?: boolean;
+  action?: ReactNode;
+}) {
   return (
-    <div className="rounded-xl border border-stone-800 bg-stone-900 p-4">
+    <div className="relative rounded-xl border border-stone-800 bg-stone-900 p-4">
+      {action && <div className="absolute right-2 top-2">{action}</div>}
       <div className={`font-bold tabular-nums text-wine-light ${big ? 'text-2xl' : 'text-xl'}`}>{value}</div>
       <div className="mt-1 text-xs text-stone-400">{label}</div>
     </div>
@@ -37,9 +66,20 @@ function StatCard({ label, value, big = false }: { label: string; value: string;
 
 export default function Dashboard() {
   const wines = useLiveQuery(() => db.wines.toArray(), []) ?? [];
+  const locations = useLiveQuery(() => db.locations.toArray(), []) ?? [];
+  const [hideTotal, setHideTotalState] = useState(isTotalHidden());
+
   const stats = useMemo(() => computeStats(wines), [wines]);
+  const byPlace = useMemo(() => computeByPlace(wines), [wines]);
   const maxTypeCount = Math.max(1, ...stats.byType.values());
   const avgPrice = stats.totalBottles > 0 ? Math.round(stats.totalValue / stats.totalBottles) : 0;
+  const unassigned = byPlace.get('none');
+
+  const toggleTotal = () => {
+    const next = !hideTotal;
+    setTotalHidden(next);
+    setHideTotalState(next);
+  };
 
   if (wines.length === 0) {
     return (
@@ -64,6 +104,7 @@ export default function Dashboard() {
   }
 
   const typesWithStock = WINE_TYPES.filter((t) => (stats.byType.get(t.value) ?? 0) > 0);
+  const hiddenValue = hideTotal ? '••••' : null;
 
   return (
     <div className="p-4">
@@ -74,12 +115,60 @@ export default function Dashboard() {
 
       <div className="mb-3 grid grid-cols-2 gap-3">
         <StatCard label="Flasker i kjelleren" value={formatNumber(stats.totalBottles)} big />
-        <StatCard label="Samlet verdi" value={formatNOK(stats.totalValue)} big />
+        <StatCard
+          label="Samlet verdi"
+          value={hiddenValue ?? formatNOK(stats.totalValue)}
+          big
+          action={
+            <button
+              onClick={toggleTotal}
+              className="rounded p-1 text-stone-500 transition active:scale-90"
+              aria-label={hideTotal ? 'Vis totalpris' : 'Skjul totalpris'}
+            >
+              {hideTotal ? <IconEyeOff className="h-4 w-4" /> : <IconEye className="h-4 w-4" />}
+            </button>
+          }
+        />
       </div>
       <div className="mb-6 grid grid-cols-2 gap-3">
         <StatCard label="Unike viner" value={formatNumber(stats.uniqueCount)} />
         <StatCard label="Snittpris per flaske" value={formatNOK(avgPrice)} />
       </div>
+
+      {locations.length > 0 && (
+        <section className="mb-6">
+          <h2 className="mb-3 text-sm font-semibold uppercase tracking-wide text-stone-400">
+            Per sted
+          </h2>
+          <div className="grid grid-cols-2 gap-3">
+            {locations.map((loc) => {
+              const entry = byPlace.get(loc.id!) ?? { bottles: 0, value: 0 };
+              return (
+                <div key={loc.id} className="rounded-xl border border-stone-800 bg-stone-900 p-4">
+                  <div className="truncate font-semibold text-stone-100">{loc.name}</div>
+                  <div className="mt-1 text-sm text-stone-400">
+                    {formatNumber(entry.bottles)} {entry.bottles === 1 ? 'flaske' : 'flasker'}
+                  </div>
+                  <div className="mt-0.5 text-sm font-medium tabular-nums text-wine-light">
+                    {hiddenValue ?? formatNOK(entry.value)}
+                  </div>
+                </div>
+              );
+            })}
+            {unassigned && unassigned.bottles > 0 && (
+              <div className="rounded-xl border border-dashed border-stone-700 bg-stone-900/50 p-4">
+                <div className="truncate font-semibold text-stone-400">Ikke angitt</div>
+                <div className="mt-1 text-sm text-stone-500">
+                  {formatNumber(unassigned.bottles)} {unassigned.bottles === 1 ? 'flaske' : 'flasker'}
+                </div>
+                <div className="mt-0.5 text-sm font-medium tabular-nums text-stone-400">
+                  {hiddenValue ?? formatNOK(unassigned.value)}
+                </div>
+              </div>
+            )}
+          </div>
+        </section>
+      )}
 
       {typesWithStock.length > 0 && (
         <section>

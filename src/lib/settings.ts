@@ -21,3 +21,23 @@ export function setWorkerUrl(url: string): void {
 export function isWorkerConfigured(): boolean {
   return getWorkerUrl().length > 0;
 }
+
+const HIDE_TOTAL_KEY = 'fjellvin.hideTotal';
+
+/** Skal «Samlet verdi» skjules på forsiden? */
+export function isTotalHidden(): boolean {
+  try {
+    return localStorage.getItem(HIDE_TOTAL_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setTotalHidden(hidden: boolean): void {
+  try {
+    if (hidden) localStorage.setItem(HIDE_TOTAL_KEY, '1');
+    else localStorage.removeItem(HIDE_TOTAL_KEY);
+  } catch {
+    // ignorer
+  }
+}

@@ -1,13 +1,18 @@
 import Dexie, { type Table } from 'dexie';
-import type { Wine } from '../types/wine';
+import type { Wine, Location } from '../types/wine';
 
 export class FjellVinDB extends Dexie {
   wines!: Table<Wine, number>;
+  locations!: Table<Location, number>;
 
   constructor() {
     super('FjellVinDB');
     this.version(1).stores({
       wines: '++id, name, wineType, country, region, vintage, barcode, updatedAt',
+    });
+    this.version(2).stores({
+      wines: '++id, name, wineType, country, region, vintage, barcode, updatedAt, placeId',
+      locations: '++id, name',
     });
   }
 }
@@ -45,5 +50,29 @@ export async function findByBarcode(barcode: string): Promise<Wine | undefined> 
 }
 
 export async function clearAll(): Promise<void> {
-  await db.wines.clear();
+  await db.transaction('rw', db.wines, db.locations, async () => {
+    await db.wines.clear();
+    await db.locations.clear();
+  });
+}
+
+export async function addLocation(name: string): Promise<number> {
+  return db.locations.add({ name: name.trim(), createdAt: new Date().toISOString() });
+}
+
+export async function renameLocation(id: number, name: string): Promise<void> {
+  await db.locations.update(id, { name: name.trim() });
+}
+
+/** Sletter et sted. Viner på stedet blir «Ikke angitt». */
+export async function deleteLocation(id: number): Promise<void> {
+  await db.transaction('rw', db.locations, db.wines, async () => {
+    const affected = await db.wines.where('placeId').equals(id).toArray();
+    if (affected.length > 0) {
+      await db.wines.bulkPut(
+        affected.map(({ placeId: _placeId, ...rest }) => rest as Wine),
+      );
+    }
+    await db.locations.delete(id);
+  });
 }

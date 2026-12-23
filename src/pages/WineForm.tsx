@@ -37,6 +37,8 @@ export default function WineForm() {
     return await db.wines.get(Number(id));
   }, [id]);
 
+  const locations = useLiveQuery(() => db.locations.toArray(), []) ?? [];
+
   const [form, setForm] = useState<Partial<Wine>>({ quantity: 1 });
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
@@ -140,6 +142,7 @@ export default function WineForm() {
         price: form.price,
         quantity: Math.max(0, Math.round(form.quantity ?? 0)),
         location: form.location?.trim() || undefined,
+        placeId: form.placeId,
         barcode: form.barcode?.trim() || undefined,
         articleNumber: form.articleNumber?.trim() || undefined,
         productUrl: form.productUrl?.trim() || undefined,
@@ -347,6 +350,20 @@ export default function WineForm() {
           </Field>
         </div>
         <div className="grid grid-cols-2 gap-3">
+          <Field label="Sted">
+            <select
+              value={form.placeId?.toString() ?? ''}
+              onChange={(e) => set('placeId', e.target.value ? Number(e.target.value) : undefined)}
+              className={inputCls}
+            >
+              <option value="">– Ikke angitt –</option>
+              {locations.map((loc) => (
+                <option key={loc.id} value={loc.id}>
+                  {loc.name}
+                </option>
+              ))}
+            </select>
+          </Field>
           <Field label="Plassering">
             <input
               value={form.location ?? ''}
@@ -355,15 +372,15 @@ export default function WineForm() {
               placeholder="Hylle A / kasse 2"
             />
           </Field>
-          <Field label="Strekkode (EAN)">
-            <input
-              value={form.barcode ?? ''}
-              onChange={(e) => set('barcode', e.target.value)}
-              className={inputCls}
-              inputMode="numeric"
-            />
-          </Field>
         </div>
+        <Field label="Strekkode (EAN)">
+          <input
+            value={form.barcode ?? ''}
+            onChange={(e) => set('barcode', e.target.value)}
+            className={inputCls}
+            inputMode="numeric"
+          />
+        </Field>
         <Field label="Smaksnotater">
           <textarea
             value={form.notes ?? ''}

@@ -1,9 +1,9 @@
 {
   "name": "fjellvin",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
-  "description": "PWA for å halde oversikt over vinkjelleren på hytta",
+  "description": "PWA for Ã¥ halde oversikt over vinkjelleren pÃ¥ hytta",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

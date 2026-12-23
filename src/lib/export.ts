@@ -1,23 +1,28 @@
 import { db, clearAll } from '../db/database';
-import type { Wine } from '../types/wine';
+import type { Wine, Location } from '../types/wine';
 
 const APP_TAG = 'FjellVin';
-const SCHEMA_VERSION = 1;
+const SCHEMA_VERSION = 2;
 
 export interface BackupFile {
   app: string;
   version: number;
   exportedAt: string;
   wines: Wine[];
+  locations?: Location[];
 }
 
 export async function buildBackup(): Promise<BackupFile> {
-  const wines = await db.wines.orderBy('updatedAt').reverse().toArray();
+  const [wines, locations] = await Promise.all([
+    db.wines.orderBy('updatedAt').reverse().toArray(),
+    db.locations.toArray(),
+  ]);
   return {
     app: APP_TAG,
     version: SCHEMA_VERSION,
     exportedAt: new Date().toISOString(),
     wines,
+    locations,
   };
 }
 
@@ -31,31 +36,71 @@ export interface ImportResult {
 }
 
 /**
- * Importer viner fra a backup-fil. Viner med same strekkode som fins fra før
- * blir hoppet over (med mindre mergeByBarcode er false).
+ * Importerer steder fra en backup. Steder med samme navn finnes fra før
+ * blir sett sammen på, og vi bygger en Karte fra gamlet ID til nytt ID.
+ */
+async function importLocations(locations: Location[]): Promise<Map<number, number>> {
+  const idMap = new Map<number, number>();
+  const existing = await db.locations.toArray();
+  const nameToId = new Map(existing.map((l) => [l.name.toLowerCase(), l.id!]));
+
+  await db.transaction('rw', db.locations, async () => {
+    for (const loc of locations) {
+      if (loc.id == null || !loc.name) continue;
+      const key = loc.name.toLowerCase();
+      const known = nameToId.get(key);
+      if (known !== undefined) {
+        idMap.set(loc.id, known);
+      } else {
+        const newId = await db.locations.add({
+          name: loc.name,
+          createdAt: loc.createdAt ?? new Date().toISOString(),
+        });
+        idMap.set(loc.id, newId);
+        nameToId.set(key, newId);
+      }
+    }
+  });
+
+  return idMap;
+}
+
+/** Fjerner tomt placeId og mapper eventuelle steder til nye ID-er. */
+function remapWine(w: Wine, idMap: Map<number, number>): Wine {
+  const { id: _id, placeId, ...rest } = w;
+  if (placeId != null) {
+    const mapped = idMap.get(placeId);
+    if (mapped != null) return { ...rest, placeId: mapped } as Wine;
+  }
+  return rest as Wine;
+}
+
+/**
+ * Importerer viner fra en backup. Viner med samme strekkode som finnes fra
+ * før blir hoppet over (med mindre replace er true).
  */
 export async function importBackup(json: string, opts?: { replace?: boolean }): Promise<ImportResult> {
   let data: BackupFile;
   try {
     data = JSON.parse(json) as BackupFile;
   } catch {
-    throw new Error('Filen er ikkje gyldig JSON.');
+    throw new Error('Filen er ikke gyldig JSON.');
   }
   if (data.app !== APP_TAG || !Array.isArray(data.wines)) {
-    throw new Error('Filen ser ikkje ut til å vere ei FjellVin-backup.');
+    throw new Error('Filen ser ikke ut til å være en FjellVin-backup.');
   }
 
   if (opts?.replace) {
     await clearAll();
-    const cleaned = data.wines.map((w) => {
-      const { id: _id, ...rest } = w;
-      return rest as Wine;
-    });
+    const idMap = await importLocations(Array.isArray(data.locations) ? data.locations : []);
+    const cleaned = data.wines.map((w) => remapWine(w, idMap));
     await db.wines.bulkAdd(cleaned);
     return { added: cleaned.length, skipped: 0 };
   }
 
-  // Merge: hoppe over same strekkode
+  const idMap = await importLocations(Array.isArray(data.locations) ? data.locations : []);
+
+  // Merge: hoppe over samme strekkode
   let added = 0;
   let skipped = 0;
   const existingBarcodes = new Set(
@@ -64,13 +109,13 @@ export async function importBackup(json: string, opts?: { replace?: boolean }): 
 
   await db.transaction('rw', db.wines, async () => {
     for (const w of data.wines) {
-      const { id: _id, ...rest } = w;
-      if (rest.barcode && existingBarcodes.has(rest.barcode)) {
+      const cleaned = remapWine(w, idMap);
+      if (cleaned.barcode && existingBarcodes.has(cleaned.barcode)) {
         skipped++;
         continue;
       }
-      await db.wines.add(rest as Wine);
-      if (rest.barcode) existingBarcodes.add(rest.barcode);
+      await db.wines.add(cleaned);
+      if (cleaned.barcode) existingBarcodes.add(cleaned.barcode);
       added++;
     }
   });

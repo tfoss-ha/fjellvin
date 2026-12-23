@@ -24,14 +24,19 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 export default function WineList() {
   const [query, setQuery] = useState('');
   const [typeFilter, setTypeFilter] = useState<WineType | 'alle'>('alle');
+  const [placeFilter, setPlaceFilter] = useState<number | 'alle' | 'none'>('alle');
   const [sort, setSort] = useState<SortKey>('name');
   const navigate = useNavigate();
 
   const wines = useLiveQuery(() => db.wines.toArray(), []) ?? [];
+  const locations = useLiveQuery(() => db.locations.toArray(), []) ?? [];
+  const hasUnassigned = wines.some((w) => w.placeId == null);
 
   const filtered = useMemo(() => {
     let list = wines;
     if (typeFilter !== 'alle') list = list.filter((w) => w.wineType === typeFilter);
+    if (placeFilter === 'none') list = list.filter((w) => w.placeId == null);
+    else if (placeFilter !== 'alle') list = list.filter((w) => w.placeId === placeFilter);
     const q = query.trim().toLowerCase();
     if (q) {
       list = list.filter((w) =>
@@ -45,7 +50,7 @@ export default function WineList() {
     else if (sort === 'quantity') sorted.sort((a, b) => b.quantity - a.quantity);
     else sorted.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     return sorted;
-  }, [wines, query, typeFilter, sort]);
+  }, [wines, query, typeFilter, placeFilter, sort]);
 
   return (
     <div className="p-4">
@@ -72,6 +77,24 @@ export default function WineList() {
           className="w-full rounded-xl border border-stone-800 bg-stone-900 py-3 pl-10 pr-3 text-stone-100 placeholder-stone-500 focus:border-wine focus:outline-none"
         />
       </div>
+
+      {locations.length > 0 && (
+        <div className="mb-2 flex gap-2 overflow-x-auto pb-1">
+          <Chip active={placeFilter === 'alle'} onClick={() => setPlaceFilter('alle')}>
+            Alle steder
+          </Chip>
+          {locations.map((loc) => (
+            <Chip key={loc.id} active={placeFilter === loc.id} onClick={() => setPlaceFilter(loc.id!)}>
+              {loc.name}
+            </Chip>
+          ))}
+          {hasUnassigned && (
+            <Chip active={placeFilter === 'none'} onClick={() => setPlaceFilter('none')}>
+              Uten sted
+            </Chip>
+          )}
+        </div>
+      )}
 
       <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
         <Chip active={typeFilter === 'alle'} onClick={() => setTypeFilter('alle')}>

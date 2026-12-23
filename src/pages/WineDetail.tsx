@@ -29,6 +29,7 @@ export default function WineDetail() {
     const w = await db.wines.get(Number(id));
     return w ?? null;
   }, [id]);
+  const locations = useLiveQuery(() => db.locations.toArray(), []) ?? [];
   const [confirmDelete, setConfirmDelete] = useState(false);
 
   if (wine === undefined) {
@@ -47,6 +48,8 @@ export default function WineDetail() {
 
   const wineId = wine.id;
   const totalValue = (wine.price ?? 0) * wine.quantity;
+  const placeName =
+    wine.placeId != null ? locations.find((l) => l.id === wine.placeId)?.name : undefined;
 
   const handleDelete = async () => {
     await deleteWine(wineId);
@@ -119,9 +122,8 @@ export default function WineDetail() {
           {wine.region && <Row label="Region" value={wine.region} />}
           {wine.country && <Row label="Land" value={wine.country} />}
           {wine.grapes && <Row label="Druer" value={wine.grapes} />}
-          {wine.location && (
-            <Row label="Plassering" value={wine.location} icon={<IconMapPin className="h-4 w-4" />} />
-          )}
+          {placeName && <Row label="Sted" value={placeName} icon={<IconMapPin className="h-4 w-4" />} />}
+          {wine.location && <Row label="Plassering" value={wine.location} />}
           {wine.barcode && (
             <Row label="Strekkode" value={wine.barcode} icon={<IconTag className="h-4 w-4" />} />
           )}
