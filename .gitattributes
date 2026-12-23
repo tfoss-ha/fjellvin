@@ -1,0 +1,2 @@
+# Shell-skript krever LF linjeslutt (CI kjører på Linux/macOS)
+*.sh text eol=lf
