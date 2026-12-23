@@ -32,9 +32,6 @@ workflows:
       - name: Synkroniser Capacitor
         script: |
           npx cap sync ios
-      - name: Cocoapods installasjon
-        script: |
-          cd ios/App && pod install
       - name: Sett opp kodesignering
         script: |
           xcode-project use-profiles
@@ -53,7 +50,5 @@ workflows:
       - /tmp/xcodebuild_logs/*.log
     publishing:
       app_store_connect:
-        api_key: fjellvin
+        auth: integration
         submit_to_testflight: true
-        # TestFlight-prosesseringen tar 5-15 min; vi venter ikke på den her.
-        wait_for_processing: false
