@@ -5,18 +5,18 @@
 workflows:
   fjellvin-ios-testflight:
     name: FjellVin iOS TestFlight
-    max_build_duration: 30
+    max_build_duration: 45
     instance_type: mac_mini_m2
     integrations:
       app_store_connect: fjellvin
     environment:
       vars:
-        XCODE_WORKSPACE: "App.xcworkspace"
+        # Capacitor 9 + SPM: bygg mot .xcodeproj (ingen .xcworkspace i SPM-templaten)
+        XCODE_PROJECT: "App.xcodeproj"
         XCODE_SCHEME: "App"
         APP_STORE_APPLE_ID: 6851308496
       node: 24
       xcode: latest
-      cocoapods: default
     triggering:
       events: []          # Vi starter builds manuelt fra Codemagic-UI
     scripts:
@@ -40,7 +40,7 @@ workflows:
       - name: Bygg .ipa for distribusjon
         script: |
           xcode-project build-ipa \
-            --workspace "ios/App/$XCODE_WORKSPACE" \
+            --project "ios/App/$XCODE_PROJECT" \
             --scheme "$XCODE_SCHEME"
     artifacts:
       - build/ios/ipa/*.ipa
