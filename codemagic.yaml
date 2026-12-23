@@ -10,6 +10,8 @@ workflows:
     integrations:
       app_store_connect: fjellvin
     environment:
+      groups:
+        - code-signing   # inneholder CERTIFICATE_PRIVATE_KEY (lagt i Codemagic UI)
       vars:
         # Capacitor 9 + SPM: bygg mot .xcodeproj (ingen .xcworkspace i SPM-templaten)
         XCODE_PROJECT: "App.xcodeproj"
@@ -29,6 +31,17 @@ workflows:
       - name: Synkroniser Capacitor
         script: |
           npx cap sync ios
+      - name: Sett opp keychain for signering
+        script: |
+          keychain initialize
+      - name: Hent/opprett signeringfiler fra Apple (sertifikat + profile)
+        script: |
+          app-store-connect fetch-signing-files "no.tfoss.fjellvin" \
+            --type IOS_APP_STORE \
+            --create
+      - name: Installer signeringssertifikat
+        script: |
+          keychain add-certificates
       - name: Sett opp kodesignering
         script: |
           xcode-project use-profiles
