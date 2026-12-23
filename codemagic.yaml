@@ -14,7 +14,7 @@ workflows:
         XCODE_WORKSPACE: "App.xcworkspace"
         XCODE_SCHEME: "App"
         APP_STORE_APPLE_ID: 6851308496
-      node: 20
+      node: 24
       xcode: latest
       cocoapods: default
     triggering:
