@@ -1,7 +1,7 @@
 {
   "name": "fjellvin",
   "private": true,
-  "version": "0.2.0",
+  "version": "0.2.1",
   "type": "module",
   "description": "PWA for Ã¥ halde oversikt over vinkjelleren pÃ¥ hytta",
   "scripts": {
@@ -11,9 +11,6 @@
     "icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
-    "@capacitor/cli": "^9.2.1",
-    "@capacitor/core": "^9.2.1",
-    "@capacitor/ios": "^9.2.1",
     "@zxing/browser": "^0.2.1",
     "dexie": "^4.4.7",
     "dexie-react-hooks": "^4.4.0",
@@ -22,7 +19,6 @@
     "react-router-dom": "^7.18.8"
   },
   "devDependencies": {
-    "@capacitor/assets": "^4.0.0",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

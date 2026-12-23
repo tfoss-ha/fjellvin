@@ -76,3 +76,26 @@ export async function deleteLocation(id: number): Promise<void> {
     await db.locations.delete(id);
   });
 }
+
+/** Standardsteder som opprettes ved første oppstart. */
+export const DEFAULT_LOCATIONS = ['Mykland', 'Fornebu', 'Spangereid'];
+
+const SEEDED_KEY = 'fjellvin.seededLocations';
+
+/**
+ * Oppretter standardstedene første gang appen åpnes.
+ * Har brukeren allerede laget egne steder, gjøres ingenting.
+ */
+export async function ensureDefaultLocations(): Promise<void> {
+  try {
+    if (localStorage.getItem(SEEDED_KEY)) return;
+    localStorage.setItem(SEEDED_KEY, '1');
+    const count = await db.locations.count();
+    if (count > 0) return;
+    for (const name of DEFAULT_LOCATIONS) {
+      await addLocation(name);
+    }
+  } catch {
+    // ignorer (f.eks. privat nettlesermodus)
+  }
+}

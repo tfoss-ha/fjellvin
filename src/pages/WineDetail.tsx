@@ -31,6 +31,7 @@ export default function WineDetail() {
   }, [id]);
   const locations = useLiveQuery(() => db.locations.toArray(), []) ?? [];
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [moveOpen, setMoveOpen] = useState(false);
 
   if (wine === undefined) {
     return <div className="p-8 text-center text-stone-400">Laster…</div>;
@@ -54,6 +55,11 @@ export default function WineDetail() {
   const handleDelete = async () => {
     await deleteWine(wineId);
     navigate('/viner', { replace: true });
+  };
+
+  const handleMove = async (placeId: number) => {
+    await updateWine(wineId, { placeId });
+    setMoveOpen(false);
   };
 
   return (
@@ -131,6 +137,13 @@ export default function WineDetail() {
           <Row label="Registrert" value={formatDate(wine.createdAt)} />
         </dl>
 
+        <button
+          onClick={() => setMoveOpen(true)}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-stone-800 bg-stone-900 py-3 text-sm font-medium text-stone-200"
+        >
+          <IconMapPin className="h-4 w-4 text-wine-light" /> Flytt til annet sted
+        </button>
+
         {wine.notes && (
           <div className="mt-3 rounded-xl border border-stone-800 bg-stone-900 p-4">
             <h2 className="mb-1 text-sm font-semibold text-stone-400">Smaksnotater</h2>
@@ -190,6 +203,50 @@ export default function WineDetail() {
                 Slett
               </button>
             </div>
+          </div>
+        </div>
+      )}
+
+      {moveOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70"
+          onClick={() => setMoveOpen(false)}
+        >
+          <div
+            className="w-full max-w-lg rounded-t-2xl bg-stone-900 p-5 pb-8"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-lg font-bold">Flytt vin</h2>
+            <p className="mt-1 truncate text-sm text-stone-400">{wine.name}</p>
+            <div className="mt-4 space-y-2">
+              {locations.length === 0 && (
+                <p className="text-sm text-stone-400">
+                  Ingen steder er opprettet ennå. Lag steder i Innstillinger.
+                </p>
+              )}
+              {locations.map((loc) => {
+                const isCurrent = loc.id === wine.placeId;
+                return (
+                  <button
+                    key={loc.id}
+                    disabled={isCurrent}
+                    onClick={() => void handleMove(loc.id!)}
+                    className={`flex w-full items-center justify-between rounded-xl border p-3.5 text-left transition ${
+                      isCurrent ? 'border-wine/40 bg-wine/10' : 'border-stone-700 active:scale-[0.98]'
+                    }`}
+                  >
+                    <span className={isCurrent ? 'text-stone-400' : 'text-stone-100'}>{loc.name}</span>
+                    {isCurrent && <span className="text-xs text-stone-500">Nåværende sted</span>}
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              onClick={() => setMoveOpen(false)}
+              className="mt-4 w-full rounded-xl border border-stone-700 py-2.5 text-stone-200"
+            >
+              Lukk
+            </button>
           </div>
         </div>
       )}
