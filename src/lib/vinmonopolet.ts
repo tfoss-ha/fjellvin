@@ -2,9 +2,7 @@ import type { VinmonopoletProduct } from '../types/wine';
 import { getWorkerUrl } from './settings';
 
 function base(): string {
-  const url = getWorkerUrl();
-  if (!url) throw new Error('Vinmonopolet-tilkobling er ikke konfigurert. Gå til Innstillinger og lim inn worker-URL.');
-  return url;
+  return getWorkerUrl();
 }
 
 async function getJSON<T>(url: string): Promise<T> {

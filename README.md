@@ -9,7 +9,7 @@ Vinkjeller-app (PWA) for hytta – registrer flasker, skann strekkoder, få med 
 - **Strekkode-skanning** – kamera-skann EAN-kode; kjente viner økes med én flaske, nye viners hentes fra Vinmonopolet
 - **Priser og verdi** – pris per flaske og samlet kjellerverdi; totalpris kan skjules (Innstillinger → Visning)
 - **Steder** – velg hvor vinene oppbevares (f.eks. Myrland, Fornebu, Spangereid), oversikt per sted og flytt av viner mellom steder
-- **Vinmonopolet-oppslag** – søk på navn i appen for å autofylle fakta (krever worker, se under)
+- **Vinmonopolet-oppslag** – søk på navn i appen for å autofylle fakta (worker er forhåndsvalgt, se under)
 - **Backup** – eksporter/importer hele kjelleren som JSON-fil
 
 ## Kjøre lokalt
@@ -50,9 +50,12 @@ Resultat landet i `dist/`.
 
 Vinmonopolet blokkerer direkte kall fra nettlesere, så appen bruker en liten proxy (Cloudflare Worker, gratis).
 
-**Worker-URL (allerede deployet):** `https://fjellvin-proxy.fjellvin-proxy.workers.dev`
+**Worker-URL (allerede deployet og forhåndsvalgt i appen):** `https://fjellvin-proxy.fjellvin-proxy.workers.dev`
 
-Lim inn denne URL-en i appen: **Innstillinger → Vinmonopolet-tilkobling → Lagre → Test tilkobling**.
+Appen fungerer ut av boksen – ingen oppsett nødvendig. Vil du likevel bruke din egen worker:
+**Innstillinger → Vinmonopolet-tilkobling → lim inn URL → Lagre**.
+
+Slik deployer du din egen worker (valgfritt):
 
 1. Logg inn på [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages → Create → Create Worker**.
 2. Åpne filen `worker/src/index.ts` i prosjektet, kopier **all kode** og lim inn i Worker-editoren → **Deploy**.

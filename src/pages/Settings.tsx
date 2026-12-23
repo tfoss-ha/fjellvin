@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { getWorkerUrl, setWorkerUrl, isWorkerConfigured, isTotalHidden, setTotalHidden } from '../lib/settings';
+import { getWorkerUrl, setWorkerUrl, isWorkerOverridden, DEFAULT_WORKER_URL, isTotalHidden, setTotalHidden } from '../lib/settings';
 import { buildBackup, serializeBackup, importBackup, downloadBackup } from '../lib/export';
 import { db, addLocation, renameLocation, deleteLocation } from '../db/database';
 import type { Location } from '../types/wine';
@@ -8,6 +8,7 @@ import { IconDownload, IconUpload, IconCheck, IconPlus, IconPencil, IconTrash, I
 
 export default function Settings() {
   const [workerUrl, setWorkerUrlState] = useState(getWorkerUrl());
+  const [workerOverridden, setWorkerOverridden] = useState(isWorkerOverridden());
   const [saved, setSaved] = useState(false);
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
@@ -48,9 +49,23 @@ export default function Settings() {
   };
 
   const saveWorker = () => {
-    setWorkerUrl(workerUrl);
+    const clean = workerUrl.trim();
+    if (!clean || clean === DEFAULT_WORKER_URL) {
+      setWorkerUrl(''); // tom eller standard → bruk standard
+    } else {
+      setWorkerUrl(clean);
+    }
+    setWorkerUrlState(getWorkerUrl());
+    setWorkerOverridden(isWorkerOverridden());
     setSaved(true);
     setTimeout(() => setSaved(false), 1500);
+  };
+
+  const resetWorker = () => {
+    setWorkerUrl('');
+    setWorkerUrlState(DEFAULT_WORKER_URL);
+    setWorkerOverridden(false);
+    setMessage({ type: 'ok', text: 'Tilbakestilt til forhåndsvalgt tilkobling.' });
   };
 
   const testWorker = async () => {
@@ -217,13 +232,14 @@ export default function Settings() {
       <section className="mb-5 rounded-xl border border-stone-800 bg-stone-900 p-4">
         <h2 className="font-semibold text-stone-100">Vinmonopolet-tilkobling</h2>
         <p className="mt-1 text-sm text-stone-400">
-          Lim inn URL-en til Cloudflare Worker-en din for å slå opp vininfo og strekkoder.
+          Appen har en forhåndsvalgt tilkobling via Cloudflare Worker – inget oppsett nødvendig.
+          Vil du bruke din egen worker, lim inn URL-en dens her.
         </p>
         <div className="mt-3 flex gap-2">
           <input
             value={workerUrl}
             onChange={(e) => setWorkerUrlState(e.target.value)}
-            placeholder="https://fjellvin-proxy.<ditt-navn>.workers.dev"
+            placeholder={DEFAULT_WORKER_URL}
             className="min-w-0 flex-1 rounded-lg border border-stone-700 bg-stone-950 px-3 py-2 text-sm text-stone-100 placeholder-stone-600 focus:border-wine focus:outline-none"
           />
           <button
@@ -233,11 +249,19 @@ export default function Settings() {
             {saved ? <IconCheck className="h-5 w-5" /> : 'Lagre'}
           </button>
         </div>
-        {isWorkerConfigured() && (
-          <button onClick={testWorker} className="mt-2 text-sm text-wine-light">
+        <div className="mt-2 flex items-center gap-3">
+          <span className={`rounded-full px-2 py-0.5 text-xs ${workerOverridden ? 'bg-stone-800 text-stone-300' : 'bg-green-900/60 text-green-300'}`}>
+            {workerOverridden ? 'Egendefinert worker' : 'Forhåndsvalgt – klar bruk'}
+          </span>
+          {workerOverridden && (
+            <button onClick={resetWorker} className="text-sm text-wine-light">
+              Nullstill til standard
+            </button>
+          )}
+          <button onClick={testWorker} className="text-sm text-wine-light">
             Test tilkobling
           </button>
-        )}
+        </div>
       </section>
 
       <section className="mb-5 rounded-xl border border-stone-800 bg-stone-900 p-4">
