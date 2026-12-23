@@ -7,7 +7,8 @@ Vinkjeller-app (PWA) for hytta – registrer flasker, skann strekkoder, få med 
 - **Lagerbeholdning** – antall flasker per vin, med +/−-knapper
 - **Vinfakta og notater** – årgang, type, region, druer, alkohol, plassering, smaksnotater og stjerner
 - **Strekkode-skanning** – kamera-skann EAN-kode; kjente viner økes med én flaske, nye viners hentes fra Vinmonopolet
-- **Priser og verdi** – pris per flaske og samlet kjellerverdi
+- **Priser og verdi** – pris per flaske og samlet kjellerverdi; totalpris kan skjules (Innstillinger → Visning)
+- **Steder** – velg hvor vinene oppbevares (f.eks. Myrland, Fornebu, Spangereid), oversikt per sted og flytt av viner mellom steder
 - **Vinmonopolet-oppslag** – søk på navn i appen for å autofylle fakta (krever worker, se under)
 - **Backup** – eksporter/importer hele kjelleren som JSON-fil
 
@@ -68,6 +69,29 @@ npx wrangler deploy
 ### Sikkerhetsnotat
 
 Workeren bruker Vinmonopolets åpne nettside-endepunkter – den trenger **ingen** API-nøkkel. Nøkkelen som ble delt i chatten bør regenereres på [vinmonopolet.no/API-nøkkel](https://www.vinmonopolet.no/os/lovvalg) og aldri legges inn i app-kode.
+
+## iOS-app (TestFlight)
+
+Appen pakkes som en ekte iOS-app med [Capacitor](https://capacitorjs.com) og bygges i skyen via GitHub Actions (macOS-runner). Signatur og upload til TestFlight håndteres av fastlane med en App Store Connect API-nøkkel.
+
+**Krever engangsoppsett (secrets i GitHub-repoet):**
+- `ASC_KEY_ID` – Key ID fra App Store Connect API-nøkkelen
+- `ASC_ISSUER_ID` – Issuer ID
+- `ASC_KEY_P8_BASE64` – innholdet av `AuthKey_<KEY_ID>.p8`, base64-kodet
+
+**Bygge og sende til TestFlight:**
+1. Push endringer til `main` (PWA deployes automatisk).
+2. På github.com: **Actions → iOS TestFlight → Run workflow** (gjøres manuelt for å spare macOS-minutter).
+3. Buildene dukker opp i [App Store Connect](https://appstoreconnect.apple.com) → TestFlight after processing (ca. 5–15 min).
+4. Installer [TestFlight](https://apps.apple.com/app/testflight/id899247664) på iPhone-en og accepter invitasjonen.
+
+**Lokalt (kun synkronisering av web-assets til iOS-prosjektet):**
+```powershell
+npm run build
+npx cap sync ios
+```
+
+Selve bygget krever Xcode (kun macOS), derfor gjøres det i CI. `AuthKey_*.p8`-filer er ignorert av git og skal aldri committes.
 
 ## Struktur
 

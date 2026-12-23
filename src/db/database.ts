@@ -78,9 +78,10 @@ export async function deleteLocation(id: number): Promise<void> {
 }
 
 /** Standardsteder som opprettes ved første oppstart. */
-export const DEFAULT_LOCATIONS = ['Mykland', 'Fornebu', 'Spangereid'];
+export const DEFAULT_LOCATIONS = ['Myrland', 'Fornebu', 'Spangereid'];
 
 const SEEDED_KEY = 'fjellvin.seededLocations';
+const RENAMED_KEY = 'fjellvin.renamedMyklandToMyrland';
 
 /**
  * Oppretter standardstedene første gang appen åpnes.
@@ -88,6 +89,14 @@ const SEEDED_KEY = 'fjellvin.seededLocations';
  */
 export async function ensureDefaultLocations(): Promise<void> {
   try {
+    // Engangsretting: «Mykland» var en skrivefeil i v0.2.1 – hei til «Myrland».
+    if (!localStorage.getItem(RENAMED_KEY)) {
+      localStorage.setItem(RENAMED_KEY, '1');
+      const wrong = await db.locations.where('name').equals('Mykland').toArray();
+      for (const loc of wrong) {
+        if (loc.id != null) await renameLocation(loc.id, 'Myrland');
+      }
+    }
     if (localStorage.getItem(SEEDED_KEY)) return;
     localStorage.setItem(SEEDED_KEY, '1');
     const count = await db.locations.count();
