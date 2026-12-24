@@ -85,8 +85,7 @@ Anbefalte skjermene (3–6 per størrelse):
   Første offisielle versjon av FjellVin. Bygg vinlageret, søk i Vinmonopolet, scan strekkoder og hold styr på flere lagrepunkter – offline og på norsk.
   ```
 - **Build:** velg den nyeste 1.0.0-builden fra Codemagic
-- **App Store Version Release:** vel **«Manually release this version»**
-  (da blir appen godkjent men ikke publisert før du selv trykker «Release This Version»)
+- **App Store Version Release:** vel **«Automatically release this version»** (valgt strategi: appen publiseres ved godkjenning, installeres på enhetene, og fjernes deretter fra salg – se steg 10)
 
 ## Steg 6 – Age Rating (aldersgrense)
 
@@ -114,15 +113,17 @@ akseptable for formålet; 17+ begrenser ikke installasjon fra TestFlight eller p
 
 Trykk «Add for Review» → «Submit». Godkjenning tar vanligvis 1–3 dager.
 
-## Steg 10 – Etter godkjenning (valgfritt)
+## Steg 10 – Etter godkjenning (valgt strategi: auto-release → installer → fjern fra salg)
 
-Status blir **«Pending Developer Release»** – appen er godkjent, men ikke publisert.
-Du kan da:
-- **Publisere nå:** «Release This Version» (offentlig i App Store)
-- **Publisere seinere:** la den stå (Apple sender påminnelse etter 30 dager)
-- **Midlertidig offentlig deretter fjernet:** publiser → installer på enhetene →
-  «Pricing and Availability» → «Remove App From Sale» (installasjoner og oppdateringer
-  varer ved; du kan reinstere med «Add to Sale»)
+Du valgte **«Automatically release this version»** (releaseType AFTER_APPROVAL).
+Når appen går live (status `READY_FOR_SALE`), gjør following:
+
+1. **Installer FØRST:** søk «FjellVin» i App Store på iPhone-en (og vennenes telefoner) – installer med en gang
+2. **Fjern deretter fra salg:** App Store Connect → FjellVin → venstremeny **Pricing** → **Remove App From Sale** (bekreft). Appen forsvinner fra App Store innen 24 timer
+3. De som har installert **beholder appen for alltid**, får oppdateringer, og kan laste den ned på nytt fra purchase history
+4. Vil du gjøre appen offentlig igjen: **Add to Sale** (navn, history og anmeldelser beholdes)
+
+Merk: venner som vil installere etter fjerning, krever midlertidig re-listing (steg 4) – eller fortsett med TestFlight for dem.
 
 ## Husk før innsending
 
