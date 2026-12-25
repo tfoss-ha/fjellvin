@@ -4,7 +4,6 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { db, addWine, updateWine } from '../db/database';
 import { WINE_TYPES, type Wine, type WineType, type VinmonopoletProduct } from '../types/wine';
 import { searchVinmonopolet } from '../lib/vinmonopolet';
-import { isWorkerConfigured } from '../lib/settings';
 import WineImage from '../components/WineImage';
 import { IconSearch, IconX, IconCamera, IconChevronLeft } from '../components/Icons';
 
@@ -177,65 +176,63 @@ export default function WineForm() {
         <h1 className="text-2xl font-bold">{isEdit ? 'Rediger vin' : 'Ny vin'}</h1>
       </header>
 
-      {isWorkerConfigured() && (
-        <section className="mb-5 rounded-xl border border-stone-800 bg-stone-900 p-3">
-          <button
-            onClick={() => setShowVm((s) => !s)}
-            className="flex w-full items-center justify-between text-sm font-medium text-wine-light"
-          >
-            <span>Finn på Vinmonopolet</span>
-            <span className="text-lg">{showVm ? '−' : '+'}</span>
-          </button>
-          {showVm && (
-            <div className="mt-3">
-              <div className="flex gap-2">
-                <input
-                  value={vmQuery}
-                  onChange={(e) => setVmQuery(e.target.value)}
-                  onKeyDown={(e) => e.key === 'Enter' && runVmSearch()}
-                  placeholder="Søk på navn…"
-                  className="flex-1 rounded-lg border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100 placeholder-stone-500 focus:border-wine focus:outline-none"
-                />
-                <button
-                  onClick={runVmSearch}
-                  disabled={vmLoading}
-                  className="rounded-lg bg-wine px-3 py-2 text-white disabled:opacity-50"
-                  aria-label="Søk"
-                >
-                  <IconSearch className="h-5 w-5" />
-                </button>
-              </div>
-              {vmError && <p className="mt-2 text-sm text-red-400">{vmError}</p>}
-              {vmLoading && <p className="mt-2 text-sm text-stone-400">Søker…</p>}
-              {vmResults && vmResults.length === 0 && (
-                <p className="mt-2 text-sm text-stone-400">Ingen treff.</p>
-              )}
-              {vmResults && vmResults.length > 0 && (
-                <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto">
-                  {vmResults.map((p) => (
-                    <li key={p.articleNumber}>
-                      <button
-                        onClick={() => applyProduct(p)}
-                        className="flex w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-stone-800"
-                      >
-                        <WineImage src={p.imageUrl} alt="" className="h-10 w-8 flex-shrink-0 rounded" iconClassName="h-4 w-4" />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm text-stone-100">{p.name}</span>
-                          <span className="block truncate text-xs text-stone-500">
-                            {[p.vintage, p.subRegion || p.region, p.price ? `${p.price} kr` : null]
-                              .filter(Boolean)
-                              .join(' · ')}
-                          </span>
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
+      <section className="mb-5 rounded-xl border border-stone-800 bg-stone-900 p-3">
+        <button
+          onClick={() => setShowVm((s) => !s)}
+          className="flex w-full items-center justify-between text-sm font-medium text-wine-light"
+        >
+          <span>Finn på Vinmonopolet</span>
+          <span className="text-lg">{showVm ? '−' : '+'}</span>
+        </button>
+        {showVm && (
+          <div className="mt-3">
+            <div className="flex gap-2">
+              <input
+                value={vmQuery}
+                onChange={(e) => setVmQuery(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && runVmSearch()}
+                placeholder="Søk på navn…"
+                className="flex-1 rounded-lg border border-stone-700 bg-stone-950 px-3 py-2 text-stone-100 placeholder-stone-500 focus:border-wine focus:outline-none"
+              />
+              <button
+                onClick={runVmSearch}
+                disabled={vmLoading}
+                className="rounded-lg bg-wine px-3 py-2 text-white disabled:opacity-50"
+                aria-label="Søk"
+              >
+                <IconSearch className="h-5 w-5" />
+              </button>
             </div>
-          )}
-        </section>
-      )}
+            {vmError && <p className="mt-2 text-sm text-red-400">{vmError}</p>}
+            {vmLoading && <p className="mt-2 text-sm text-stone-400">Søker…</p>}
+            {vmResults && vmResults.length === 0 && (
+              <p className="mt-2 text-sm text-stone-400">Ingen treff.</p>
+            )}
+            {vmResults && vmResults.length > 0 && (
+              <ul className="mt-2 max-h-64 space-y-1 overflow-y-auto">
+                {vmResults.map((p) => (
+                  <li key={p.articleNumber}>
+                    <button
+                      onClick={() => applyProduct(p)}
+                      className="flex w-full items-center gap-2 rounded-lg p-2 text-left hover:bg-stone-800"
+                    >
+                      <WineImage src={p.imageUrl} alt="" className="h-10 w-8 flex-shrink-0 rounded" iconClassName="h-4 w-4" />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm text-stone-100">{p.name}</span>
+                        <span className="block truncate text-xs text-stone-500">
+                          {[p.vintage, p.subRegion || p.region, p.price ? `${p.price} kr` : null]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </section>
 
       <section className="mb-5">
         <span className="mb-2 block text-sm font-medium text-stone-300">Bilde</span>

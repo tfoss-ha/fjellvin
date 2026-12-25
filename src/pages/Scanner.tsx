@@ -1,16 +1,16 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useLiveQuery } from 'dexie-react-hooks';
 import { BrowserMultiFormatReader } from '@zxing/browser';
 import { BarcodeFormat, DecodeHintType } from '@zxing/library';
-import { adjustQuantity, findByBarcode } from '../db/database';
+import { db, adjustQuantity, findByBarcode } from '../db/database';
 import { lookupBarcode } from '../lib/vinmonopolet';
-import { isWorkerConfigured } from '../lib/settings';
-import type { Wine, VinmonopoletProduct } from '../types/wine';
+import type { VinmonopoletProduct } from '../types/wine';
 import WineImage from '../components/WineImage';
 import { IconScan, IconPlus, IconCheck, IconX } from '../components/Icons';
 
 type ScanResult =
-  | { kind: 'wine'; wine: Wine }
+  | { kind: 'wine'; wineId: number }
   | { kind: 'product'; product: VinmonopoletProduct; barcode: string }
   | { kind: 'unknown'; barcode: string };
 
@@ -21,27 +21,48 @@ export default function Scanner() {
   const [cameraError, setCameraError] = useState<string | null>(null);
   const [looking, setLooking] = useState(false);
   const [manual, setManual] = useState('');
+  const [feedback, setFeedback] = useState<string | null>(null);
   const pausedRef = useRef(false);
+  const feedbackTimer = useRef<number | null>(null);
+
+  // Live-viste av vinen som vart skanna (oppdaterast når kvantitet endrar seg)
+  const scannedWineId = result?.kind === 'wine' ? result.wineId : undefined;
+  const scannedWine = useLiveQuery(
+    async () => (scannedWineId !== undefined ? await db.wines.get(scannedWineId) : undefined),
+    [scannedWineId],
+  );
+
+  const showFeedback = (msg: string) => {
+    setFeedback(msg);
+    if (feedbackTimer.current !== null) window.clearTimeout(feedbackTimer.current);
+    feedbackTimer.current = window.setTimeout(() => setFeedback(null), 2500);
+  };
+
+  useEffect(
+    () => () => {
+      if (feedbackTimer.current !== null) window.clearTimeout(feedbackTimer.current);
+    },
+    [],
+  );
 
   const processCode = useCallback(async (code: string) => {
     pausedRef.current = true;
     setLooking(true);
+    setFeedback(null);
     try {
       const existing = await findByBarcode(code);
-      if (existing) {
-        setResult({ kind: 'wine', wine: existing });
+      if (existing?.id !== undefined) {
+        setResult({ kind: 'wine', wineId: existing.id });
         return;
       }
-      if (isWorkerConfigured()) {
-        try {
-          const product = await lookupBarcode(code);
-          if (product) {
-            setResult({ kind: 'product', product, barcode: code });
-            return;
-          }
-        } catch {
-          // fell til "unknown"
+      try {
+        const product = await lookupBarcode(code);
+        if (product) {
+          setResult({ kind: 'product', product, barcode: code });
+          return;
         }
+      } catch {
+        // fell til "unknown"
       }
       setResult({ kind: 'unknown', barcode: code });
     } finally {
@@ -92,12 +113,19 @@ export default function Scanner() {
   const scanAgain = () => {
     setResult(null);
     setManual('');
+    setFeedback(null);
     pausedRef.current = false;
   };
 
-  const addOne = async (wine: Wine) => {
-    if (wine.id !== undefined) await adjustQuantity(wine.id, 1);
-    scanAgain();
+  const subtractOne = async (wineId: number, quantity: number) => {
+    if (quantity <= 0) return;
+    await adjustQuantity(wineId, -1);
+    showFeedback(`−1 flaske · ${quantity - 1} att`);
+  };
+
+  const addOne = async (wineId: number, quantity: number) => {
+    await adjustQuantity(wineId, 1);
+    showFeedback(`+1 flaske · ${quantity + 1} att`);
   };
 
   const addToForm = (product: VinmonopoletProduct | null, barcode: string) => {
@@ -141,33 +169,53 @@ export default function Scanner() {
               <div className="flex items-center gap-2 text-sm font-medium text-green-400">
                 <IconCheck className="h-5 w-5" /> Finnes i kjelleren
               </div>
-              <div className="mt-3 flex items-center gap-3">
-                <WineImage
-                  src={result.wine.imageUrl}
-                  photoData={result.wine.photoData}
-                  alt=""
-                  className="h-16 w-12 flex-shrink-0 rounded-lg"
-                  iconClassName="h-6 w-6"
-                />
-                <div className="min-w-0">
-                  <div className="truncate font-semibold text-stone-100">{result.wine.name}</div>
-                  <div className="text-sm text-stone-400">{result.wine.quantity} flasker</div>
-                </div>
-              </div>
-              <div className="mt-4 flex gap-2">
-                <button
-                  onClick={() => void addOne(result.wine)}
-                  className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-wine py-2.5 text-sm font-medium text-white"
-                >
-                  <IconPlus className="h-4 w-4" /> Legg til 1 til
-                </button>
-                <button
-                  onClick={() => navigate(`/vin/${result.wine.id}`)}
-                  className="flex-1 rounded-lg border border-stone-700 py-2.5 text-sm text-stone-200"
-                >
-                  Åpne
-                </button>
-              </div>
+              {scannedWine === undefined ? (
+                <p className="mt-3 text-sm text-stone-400">Laster …</p>
+              ) : (
+                <>
+                  <div className="mt-3 flex items-center gap-3">
+                    <WineImage
+                      src={scannedWine.imageUrl}
+                      photoData={scannedWine.photoData}
+                      alt=""
+                      className="h-16 w-12 flex-shrink-0 rounded-lg"
+                      iconClassName="h-6 w-6"
+                    />
+                    <div className="min-w-0">
+                      <div className="truncate font-semibold text-stone-100">{scannedWine.name}</div>
+                      <div className="text-sm text-stone-400">{scannedWine.quantity} flasker</div>
+                    </div>
+                  </div>
+                  {feedback && (
+                    <p className="mt-2 text-sm font-medium text-green-400" role="status">
+                      {feedback}
+                    </p>
+                  )}
+                  <div className="mt-4 space-y-2">
+                    <button
+                      onClick={() => void subtractOne(result.wineId, scannedWine.quantity)}
+                      disabled={scannedWine.quantity <= 0}
+                      className="w-full rounded-lg bg-wine py-2.5 text-sm font-medium text-white transition active:scale-[0.98] disabled:opacity-40"
+                    >
+                      Trekk fra 1
+                    </button>
+                    <div className="flex gap-2">
+                      <button
+                        onClick={() => void addOne(result.wineId, scannedWine.quantity)}
+                        className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-stone-700 py-2.5 text-sm text-stone-200"
+                      >
+                        <IconPlus className="h-4 w-4" /> Legg til 1 til
+                      </button>
+                      <button
+                        onClick={() => navigate(`/vin/${result.wineId}`)}
+                        className="flex-1 rounded-lg border border-stone-700 py-2.5 text-sm text-stone-200"
+                      >
+                        Åpne
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
             </div>
           )}
 
@@ -208,11 +256,7 @@ export default function Scanner() {
               <p className="mt-2 text-sm text-stone-300">
                 Strekkode: <span className="font-mono">{result.barcode}</span>
               </p>
-              <p className="mt-1 text-sm text-stone-500">
-                {isWorkerConfigured()
-                  ? 'Vinen ble ikke funnet på Vinmonopolet.'
-                  : 'Koble til Vinmonopolet i Innstillinger for oppslag, eller legg til manuelt.'}
-              </p>
+              <p className="mt-1 text-sm text-stone-500">Vinen ble ikke funnet på Vinmonopolet.</p>
               <button
                 onClick={() => addToForm(null, result.barcode)}
                 className="mt-4 flex w-full items-center justify-center gap-2 rounded-lg bg-wine py-2.5 text-sm font-medium text-white"

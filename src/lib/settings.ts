@@ -1,41 +1,21 @@
-const WORKER_URL_KEY = 'fjellvin.workerUrl';
-
 /**
- * Standard Worker for Vinmonopolet-oppslag (Cloudflare).
- * Inneholdt ingen API-nøkkel – workeren bruker Vinmonopolets åpne endepunkter.
- * Brukere kan overstyre i Innstillinger hvis de vil bruke sin egen worker.
+ * Worker for Vinmonopolet-oppslag (Cloudflare).
+ * Inneholder ingen API-nøkkel – workeren bruker Vinmonopolets åpne endepunkter.
+ * URL-en er hardcodet; endres den, oppdater denne filen.
  */
 export const DEFAULT_WORKER_URL = 'https://fjellvin-proxy.fjellvin-proxy.workers.dev';
 
+const OLD_WORKER_URL_KEY = 'fjellvin.workerUrl';
+
+// Engangsopprydding: fjør gammel overstyrings-URL fra eldre versjoner.
+try {
+  localStorage.removeItem(OLD_WORKER_URL_KEY);
+} catch {
+  // ignorer
+}
+
 export function getWorkerUrl(): string {
-  try {
-    return localStorage.getItem(WORKER_URL_KEY) || DEFAULT_WORKER_URL;
-  } catch {
-    return DEFAULT_WORKER_URL;
-  }
-}
-
-export function setWorkerUrl(url: string): void {
-  try {
-    const clean = url.trim().replace(/\/+$/, '');
-    if (clean) localStorage.setItem(WORKER_URL_KEY, clean);
-    else localStorage.removeItem(WORKER_URL_KEY);
-  } catch {
-    // ignorer
-  }
-}
-
-export function isWorkerConfigured(): boolean {
-  return getWorkerUrl().length > 0;
-}
-
-/** Er det lagret en egendefinert worker-URL (vs. standard)? */
-export function isWorkerOverridden(): boolean {
-  try {
-    return localStorage.getItem(WORKER_URL_KEY) != null;
-  } catch {
-    return false;
-  }
+  return DEFAULT_WORKER_URL;
 }
 
 const HIDE_TOTAL_KEY = 'fjellvin.hideTotal';
