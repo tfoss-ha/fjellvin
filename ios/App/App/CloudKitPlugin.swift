@@ -334,7 +334,12 @@ class CloudKitPlugin: CAPPlugin, CAPBridgedPlugin {
                 let newShare = CKShare(recordZoneID: Self.ownerZoneID)
                 newShare[CKShare.SystemFieldKey.title] = "FjellVin-kjeller"
                 newShare.publicPermission = .readWrite
-                _ = try await self.container.privateCloudDatabase.modifyRecords(saving: [newShare], deleting: [])
+                _ = try await self.container.privateCloudDatabase.modifyRecords(
+                    saving: [newShare],
+                    deleting: [],
+                    savePolicy: .allKeys,
+                    atomically: true
+                )
 
                 var url = newShare.url
                 if url == nil {
@@ -342,7 +347,8 @@ class CloudKitPlugin: CAPPlugin, CAPBridgedPlugin {
                     let zones = try await self.container.privateCloudDatabase.allRecordZones()
                     if let zone = zones.first(where: { $0.zoneID.zoneName == Self.zoneName }),
                        let sh = zone.share,
-                       let fetched = try? await self.container.privateCloudDatabase.record(for: sh.recordID) as? CKShare {
+                       let record = try? await self.container.privateCloudDatabase.record(for: sh.recordID),
+                       let fetched = record as? CKShare {
                         url = fetched.url
                     }
                 }
