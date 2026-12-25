@@ -361,13 +361,13 @@ class CloudKitPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
 
                 guard let finalZone = updatedZone, let shareRef = finalZone.share else {
-                    call.reject("CloudKit lagde delinga, men fann ikkje share-referansen på sona «fjellvin».")
+                    call.reject("CloudKit lagde delingen, men fant ikke delingsreferansen på sonen «fjellvin».")
                     return
                 }
 
                 let shareRecord = try await self.container.privateCloudDatabase.record(for: shareRef.recordID)
                 guard let share = shareRecord as? CKShare, let url = share.url else {
-                    call.reject("CloudKit fann delinga, men URL-en er ikkje tilgjengeleg ennå. Prøv igjen om eit par sekund.")
+                    call.reject("CloudKit fant delingen, men URL-en er ikke tilgjengelig ennå. Prøv igjen om et par sekunder.")
                     return
                 }
                 call.resolve(["url": url.absoluteString])
