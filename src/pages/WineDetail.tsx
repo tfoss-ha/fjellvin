@@ -21,6 +21,51 @@ function Row({ label, value, icon }: { label: string; value: string; icon?: Reac
   );
 }
 
+/** Redigerbart kommentarfelt som lagres ved eksplisitt Lagre. */
+function CommentEditor({ wineId, initial }: { wineId: number; initial?: string }) {
+  const [text, setText] = useState(initial ?? '');
+  const [saving, setSaving] = useState(false);
+  const dirty = text !== (initial ?? '');
+
+  const save = async () => {
+    setSaving(true);
+    try {
+      await updateWine(wineId, { comment: text.trim() || undefined });
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="mt-3 rounded-xl border border-stone-800 bg-stone-900 p-4">
+      <h2 className="mb-2 text-sm font-semibold text-stone-400">Kommentar</h2>
+      <textarea
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+        className="min-h-[80px] w-full resize-y rounded-lg border border-stone-700 bg-stone-950 px-3 py-2.5 text-stone-100 placeholder-stone-500 focus:border-wine focus:outline-none"
+        placeholder="Personlig kommentar, f.eks. «kjøpt på hytta» …"
+      />
+      {dirty && (
+        <div className="mt-2 flex gap-2">
+          <button
+            onClick={() => setText(initial ?? '')}
+            className="flex-1 rounded-lg border border-stone-700 py-2 text-sm text-stone-300"
+          >
+            Avbryt
+          </button>
+          <button
+            onClick={() => void save()}
+            disabled={saving}
+            className="flex-1 rounded-lg bg-wine py-2 text-sm font-medium text-white disabled:opacity-50"
+          >
+            {saving ? 'Lagrer…' : 'Lagre'}
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
 export default function WineDetail() {
   const { id } = useParams();
   const navigate = useNavigate();
@@ -120,9 +165,24 @@ export default function WineDetail() {
         </div>
 
         <div className="mt-3 flex items-center justify-between rounded-xl border border-stone-800 bg-stone-900 p-4">
-          <span className="text-sm text-stone-400">Vurdering</span>
-          <RatingStars rating={wine.rating} onChange={(r) => void updateWine(wineId, { rating: r })} />
+          <div>
+            <div className="text-sm text-stone-400">Vurdering</div>
+            {wine.ratedAt && (
+              <div className="mt-0.5 text-xs text-stone-500">Vurdert {formatDate(wine.ratedAt)}</div>
+            )}
+          </div>
+          <RatingStars
+            rating={wine.rating}
+            onChange={(r) =>
+              void updateWine(wineId, {
+                rating: r,
+                ratedAt: r > 0 ? new Date().toISOString() : undefined,
+              })
+            }
+          />
         </div>
+
+        <CommentEditor wineId={wineId} initial={wine.comment} />
 
         <dl className="mt-3 space-y-2.5 rounded-xl border border-stone-800 bg-stone-900 p-4 text-sm">
           {wine.region && <Row label="Region" value={wine.region} />}

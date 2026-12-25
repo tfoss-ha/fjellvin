@@ -32,8 +32,12 @@ for (const v of versions) {
   console.log(`Versjon ${a.versionString} | state=${a.appStoreState} | releaseType=${a.releaseType ?? '?'} | copyright=${a.copyright ?? '?'}`);
 }
 const states = versions.map((v) => v.attributes.appStoreState);
-if (states.includes('PENDING_DEVELOPER_RELEASE')) {
+if (states.includes('READY_FOR_SALE')) {
+  console.log('>>> LIVE i App Store! Installer straks, fjern deretter fra salg.');
+} else if (states.includes('PENDING_DEVELOPER_RELEASE')) {
   console.log('>>> GODKJENT! Klar til manuell utgivelse (Release This Version).');
+} else if (states.includes('DEVELOPER_REMOVED_FROM_SALE') || states.includes('REMOVED_FROM_SALE')) {
+  console.log('>>> Fjernet fra salg. Installerte enheter beholder appen.');
 } else if (states.some((s) => ['REJECTED', 'METADATA_REJECTED', 'INVALID_BINARY'].includes(s))) {
   console.log('>>> AVVISMT - sjekk Resolution Center i App Store Connect for detaljer.');
 } else if (states.includes('IN_REVIEW')) {

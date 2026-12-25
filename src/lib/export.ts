@@ -2,7 +2,7 @@ import { db, clearAll } from '../db/database';
 import type { Wine, Location } from '../types/wine';
 
 const APP_TAG = 'FjellVin';
-const SCHEMA_VERSION = 2;
+const SCHEMA_VERSION = 3;
 
 export interface BackupFile {
   app: string;

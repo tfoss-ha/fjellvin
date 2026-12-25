@@ -1,9 +1,10 @@
 import { NavLink } from 'react-router-dom';
-import { IconHome, IconWine, IconScan, IconSettings } from './Icons';
+import { IconHome, IconWine, IconHistory, IconScan, IconSettings } from './Icons';
 
 const tabs = [
   { to: '/', label: 'Oversikt', Icon: IconHome },
   { to: '/viner', label: 'Viner', Icon: IconWine },
+  { to: '/historikk', label: 'Historikk', Icon: IconHistory },
   { to: '/skann', label: 'Skann', Icon: IconScan },
   { to: '/innstillinger', label: 'Innst.', Icon: IconSettings },
 ];

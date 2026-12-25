@@ -149,6 +149,7 @@ export default function WineForm() {
         imageUrl: form.imageUrl?.trim() || undefined,
         photoData: form.photoData,
         notes: form.notes?.trim() || undefined,
+        comment: form.comment?.trim() || undefined,
         rating: form.rating,
       };
       if (isEdit && existing?.id !== undefined) {
@@ -387,6 +388,14 @@ export default function WineForm() {
             onChange={(e) => set('notes', e.target.value)}
             className={`${inputCls} min-h-[96px] resize-y`}
             placeholder="Beskriv duft og smak…"
+          />
+        </Field>
+        <Field label="Kommentar">
+          <textarea
+            value={form.comment ?? ''}
+            onChange={(e) => set('comment', e.target.value)}
+            className={`${inputCls} min-h-[72px] resize-y`}
+            placeholder="Personlig kommentar, f.eks. «gaven fra bryllupet» …"
           />
         </Field>
       </div>

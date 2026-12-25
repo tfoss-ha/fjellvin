@@ -62,7 +62,11 @@ export interface Wine {
   /** Lokalt eigen foto lagret som base64. */
   photoData?: string;
   notes?: string;
+  /** Personlig kommentar (historikk). */
+  comment?: string;
   rating?: number;
+  /** Når vinen sist ble vurdert (ISO-dato). */
+  ratedAt?: string;
   createdAt: string;
   updatedAt: string;
 }
