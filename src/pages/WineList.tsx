@@ -1,25 +1,13 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../db/database';
 import { WINE_TYPES, type WineType } from '../types/wine';
 import WineCard from '../components/WineCard';
+import Chip from '../components/Chip';
 import { IconPlus, IconSearch } from '../components/Icons';
 
 type SortKey = 'name' | 'updated' | 'quantity';
-
-function Chip({ active, onClick, children }: { active: boolean; onClick: () => void; children: ReactNode }) {
-  return (
-    <button
-      onClick={onClick}
-      className={`flex-shrink-0 rounded-full px-3.5 py-1.5 text-sm font-medium transition ${
-        active ? 'bg-wine text-white' : 'bg-stone-800 text-stone-300'
-      }`}
-    >
-      {children}
-    </button>
-  );
-}
 
 export default function WineList() {
   const [query, setQuery] = useState('');
