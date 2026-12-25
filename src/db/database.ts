@@ -1,9 +1,20 @@
 import Dexie, { type Table } from 'dexie';
 import type { Wine, Location } from '../types/wine';
 
+/** Ein ulåst endring som skal pushes til CloudKit ved neste synkronisering. */
+export interface OutboxEntry {
+  id?: number;
+  entity: 'wine' | 'location';
+  /** cloudId på rekordendringen (referanse, ikkje kopi). */
+  cloudId: string;
+  op: 'upsert' | 'delete';
+  timestamp: string;
+}
+
 export class FjellVinDB extends Dexie {
   wines!: Table<Wine, number>;
   locations!: Table<Location, number>;
+  outbox!: Table<OutboxEntry, number>;
 
   constructor() {
     super('FjellVinDB');
@@ -14,6 +25,11 @@ export class FjellVinDB extends Dexie {
       wines: '++id, name, wineType, country, region, vintage, barcode, updatedAt, placeId',
       locations: '++id, name',
     });
+    this.version(3).stores({
+      wines: '++id, name, wineType, country, region, vintage, barcode, updatedAt, placeId, cloudId',
+      locations: '++id, name, cloudId',
+      outbox: '++id, entity, cloudId, timestamp',
+    });
   }
 }
 
@@ -21,17 +37,77 @@ export const db = new FjellVinDB();
 
 export type NewWine = Omit<Wine, 'id' | 'createdAt' | 'updatedAt'>;
 
+/** Genererer en UUID for CloudKit-identitet, med fallback eldere nettlesere. */
+export function newCloudId(): string {
+  if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
+    return crypto.randomUUID();
+  }
+  return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
+    const r = (Math.random() * 16) | 0;
+    const v = c === 'x' ? r : (r & 0x3) | 0x8;
+    return v.toString(16);
+  });
+}
+
+/** Sikrer at en vin har cloudId (legger til om mangler) og returnerer det. */
+async function ensureWineCloudId(wine: Wine): Promise<string> {
+  if (wine.cloudId) return wine.cloudId;
+  const cloudId = newCloudId();
+  if (wine.id != null) await db.wines.update(wine.id, { cloudId });
+  return cloudId;
+}
+
+/** Sikrer at et sted har cloudId (legger til om mangler) og returnerer det. */
+async function ensureLocationCloudId(loc: Location): Promise<string> {
+  if (loc.cloudId) return loc.cloudId;
+  const cloudId = newCloudId();
+  if (loc.id != null) await db.locations.update(loc.id, { cloudId });
+  return cloudId;
+}
+
+/**
+ * Køer en oppsert til utbox. Hopper over hvis det allerede venter en oppsert
+ * for samme cloudId – synketuren leser uansett den nyeste lagrede tilstanden.
+ */
+async function queueUpsert(entity: 'wine' | 'location', cloudId: string): Promise<void> {
+  const pending = await db.outbox
+    .where('cloudId')
+    .equals(cloudId)
+    .and((e) => e.op === 'upsert')
+    .first();
+  if (pending) return;
+  await db.outbox.add({ entity, cloudId, op: 'upsert', timestamp: new Date().toISOString() });
+}
+
+/**
+ * Køer en sletting og fjerner eventuelle ventende oppserts for same cloudId,
+ * slik at siste operisjon alltid vinner.
+ */
+async function queueDelete(entity: 'wine' | 'location', cloudId: string): Promise<void> {
+  await db.outbox.where('cloudId').equals(cloudId).delete();
+  await db.outbox.add({ entity, cloudId, op: 'delete', timestamp: new Date().toISOString() });
+}
+
 export async function addWine(wine: NewWine): Promise<number> {
   const now = new Date().toISOString();
-  return db.wines.add({ ...wine, createdAt: now, updatedAt: now });
+  const cloudId = newCloudId();
+  const id = await db.wines.add({ ...wine, cloudId, createdAt: now, updatedAt: now });
+  await queueUpsert('wine', cloudId);
+  return id;
 }
 
 export async function updateWine(id: number, changes: Partial<Wine>): Promise<void> {
+  const wine = await db.wines.get(id);
+  if (!wine) return;
+  const cloudId = await ensureWineCloudId(wine);
   await db.wines.update(id, { ...changes, updatedAt: new Date().toISOString() });
+  await queueUpsert('wine', cloudId);
 }
 
 export async function deleteWine(id: number): Promise<void> {
+  const wine = await db.wines.get(id);
   await db.wines.delete(id);
+  if (wine?.cloudId) await queueDelete('wine', wine.cloudId);
 }
 
 /** Øk eller reduser antall flasker (goer aldri under 0). */
@@ -39,8 +115,10 @@ export async function adjustQuantity(id: number, delta: number): Promise<void> {
   await db.transaction('rw', db.wines, async () => {
     const wine = await db.wines.get(id);
     if (wine) {
+      const cloudId = await ensureWineCloudId(wine);
       const next = Math.max(0, wine.quantity + delta);
       await db.wines.update(id, { quantity: next, updatedAt: new Date().toISOString() });
+      await queueUpsert('wine', cloudId);
     }
   });
 }
@@ -50,30 +128,47 @@ export async function findByBarcode(barcode: string): Promise<Wine | undefined> 
 }
 
 export async function clearAll(): Promise<void> {
-  await db.transaction('rw', db.wines, db.locations, async () => {
+  await db.transaction('rw', db.wines, db.locations, db.outbox, async () => {
     await db.wines.clear();
     await db.locations.clear();
+    await db.outbox.clear();
   });
 }
 
 export async function addLocation(name: string): Promise<number> {
-  return db.locations.add({ name: name.trim(), createdAt: new Date().toISOString() });
+  const now = new Date().toISOString();
+  const cloudId = newCloudId();
+  const id = await db.locations.add({ name: name.trim(), cloudId, createdAt: now, updatedAt: now });
+  await queueUpsert('location', cloudId);
+  return id;
 }
 
 export async function renameLocation(id: number, name: string): Promise<void> {
-  await db.locations.update(id, { name: name.trim() });
+  const loc = await db.locations.get(id);
+  if (!loc) return;
+  const cloudId = await ensureLocationCloudId(loc);
+  await db.locations.update(id, { name: name.trim(), updatedAt: new Date().toISOString() });
+  await queueUpsert('location', cloudId);
 }
 
 /** Sletter et sted. Viner på stedet blir «Ikke angitt». */
 export async function deleteLocation(id: number): Promise<void> {
-  await db.transaction('rw', db.locations, db.wines, async () => {
+  await db.transaction('rw', db.locations, db.wines, db.outbox, async () => {
+    const loc = await db.locations.get(id);
     const affected = await db.wines.where('placeId').equals(id).toArray();
     if (affected.length > 0) {
-      await db.wines.bulkPut(
-        affected.map(({ placeId: _placeId, ...rest }) => rest as Wine),
-      );
+      const updated: Wine[] = [];
+      for (const w of affected) {
+        const { placeId: _placeId, ...rest } = w;
+        const wine = rest as Wine;
+        if (!wine.cloudId) wine.cloudId = newCloudId();
+        updated.push(wine);
+        await queueUpsert('wine', wine.cloudId);
+      }
+      await db.wines.bulkPut(updated);
     }
     await db.locations.delete(id);
+    if (loc?.cloudId) await queueDelete('location', loc.cloudId);
   });
 }
 
@@ -100,4 +195,31 @@ export async function removePredefinedLocations(): Promise<void> {
   } catch {
     // ignorer (f.eks. privat nettlesermodus)
   }
+}
+
+/**
+ * Sikrer at alle viner og stader har cloudId. Første synkronisering gjev dei
+ * ein UUID no, slik at heile kjelleren kan lastast opp.
+ */
+export async function ensureAllCloudIds(): Promise<void> {
+  const wines = await db.wines.toArray();
+  for (const w of wines) {
+    if (!w.cloudId && w.id != null) await db.wines.update(w.id, { cloudId: newCloudId() });
+  }
+  const locations = await db.locations.toArray();
+  for (const l of locations) {
+    if (!l.cloudId && l.id != null) await db.locations.update(l.id, { cloudId: newCloudId() });
+  }
+}
+
+/**
+ * Køer alle viner og stader som oppserts. Brukt ved første synkronisering for
+ * å laste opp heile den lokale kjelleren til CloudKit. Idempotent: allereie
+ * ventande oppserts blir ikkje dupliserte.
+ */
+export async function enqueueAllForSync(): Promise<void> {
+  const wines = await db.wines.toArray();
+  for (const w of wines) if (w.cloudId) await queueUpsert('wine', w.cloudId);
+  const locations = await db.locations.toArray();
+  for (const l of locations) if (l.cloudId) await queueUpsert('location', l.cloudId);
 }

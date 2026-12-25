@@ -1,10 +1,25 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { isTotalHidden, setTotalHidden } from '../lib/settings';
 import { buildBackup, serializeBackup, importBackup, downloadBackup } from '../lib/export';
 import { db, addLocation, renameLocation, deleteLocation } from '../db/database';
 import type { Location } from '../types/wine';
+import { loadSyncState } from '../lib/sync/state';
+import {
+  sync,
+  enableSharing,
+  acceptIncomingShare,
+  disableSharing,
+  getShareStatus,
+} from '../lib/sync/engine';
 import { IconDownload, IconUpload, IconCheck, IconPlus, IconPencil, IconTrash, IconX } from '../components/Icons';
+
+/** Enkel deterministic dato-formatering (uavhengig av nettleser-locale). */
+function formatSyncTime(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${pad(d.getDate())}.${pad(d.getMonth() + 1)}.${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 export default function Settings() {
   const [message, setMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -62,6 +77,74 @@ export default function Settings() {
       });
     } catch (e) {
       setMessage({ type: 'err', text: e instanceof Error ? e.message : 'Import feilet.' });
+    }
+  };
+
+  // Deling (CloudKit)
+  const [syncState, setSyncState] = useState(loadSyncState());
+  const [shareRole, setShareRole] = useState<'owner' | 'participant' | 'none' | null>(null);
+  const [busy, setBusy] = useState<'enable' | 'sync' | 'accept' | null>(null);
+  const [inviteUrl, setInviteUrl] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  const refreshSyncState = () => setSyncState(loadSyncState());
+
+  // Oppdater rolla (eier/deltakar) når deling er skrudd på.
+  useEffect(() => {
+    if (!syncState.sharingEnabled) {
+      setShareRole(null);
+      return;
+    }
+    let cancelled = false;
+    void getShareStatus().then((s) => {
+      if (!cancelled) setShareRole(s.role);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [syncState.sharingEnabled]);
+
+  const handleEnableSharing = async () => {
+    setBusy('enable');
+    const result = await enableSharing();
+    setBusy(null);
+    setMessage({ type: result.ok ? 'ok' : 'err', text: result.message });
+    refreshSyncState();
+  };
+
+  const handleSync = async () => {
+    setBusy('sync');
+    const result = await sync();
+    setBusy(null);
+    setMessage({ type: result.ok ? 'ok' : 'err', text: result.message });
+    refreshSyncState();
+  };
+
+  const handleAcceptInvite = async () => {
+    const url = inviteUrl.trim();
+    if (!url) return;
+    setBusy('accept');
+    const result = await acceptIncomingShare(url);
+    setBusy(null);
+    setMessage({ type: result.ok ? 'ok' : 'err', text: result.message });
+    setInviteUrl('');
+    refreshSyncState();
+  };
+
+  const handleDisableSharing = () => {
+    disableSharing();
+    refreshSyncState();
+    setMessage({ type: 'ok', text: 'Deling er slått av på denne enheten.' });
+  };
+
+  const handleCopyLink = async () => {
+    if (!syncState.shareUrl) return;
+    try {
+      await navigator.clipboard.writeText(syncState.shareUrl);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setMessage({ type: 'err', text: 'Kunne ikke kopiere lenken.' });
     }
   };
 
@@ -191,6 +274,94 @@ export default function Settings() {
       </section>
 
       <section className="mb-5 rounded-xl border border-stone-800 bg-stone-900 p-4">
+        <h2 className="font-semibold text-stone-100">Deling</h2>
+
+        {!syncState.sharingEnabled ? (
+          <>
+            <p className="mt-1 text-sm text-stone-400">
+              Del hele kjelleren med familien. Alle som er med, kan gjøre endringer –
+              endringene blir synkronisert automatisk.
+            </p>
+            <button
+              onClick={handleEnableSharing}
+              disabled={busy !== null}
+              className="mt-3 w-full rounded-lg bg-wine py-2.5 text-sm font-medium text-white disabled:opacity-50"
+            >
+              {busy === 'enable' ? 'Oppretter deling …' : 'Del kjelleren'}
+            </button>
+
+            <div className="mt-4 border-t border-stone-800 pt-3">
+              <div className="text-sm font-medium text-stone-200">Mottatt invitasjon?</div>
+              <div className="mt-2 flex gap-2">
+                <input
+                  value={inviteUrl}
+                  onChange={(e) => setInviteUrl(e.target.value)}
+                  placeholder="Lim inn delingslenke …"
+                  className="min-w-0 flex-1 rounded-lg border border-stone-700 bg-stone-950 px-3 py-2 text-sm text-stone-100 placeholder-stone-600 focus:border-wine focus:outline-none"
+                />
+                <button
+                  onClick={handleAcceptInvite}
+                  disabled={!inviteUrl.trim() || busy !== null}
+                  className="flex-shrink-0 rounded-lg bg-stone-800 px-3 py-2 text-sm text-stone-200 disabled:opacity-40"
+                >
+                  {busy === 'accept' ? '…' : 'Ta imot'}
+                </button>
+              </div>
+            </div>
+          </>
+        ) : (
+          <>
+            <div className="mt-2 flex items-center gap-2">
+              <span className="inline-block h-2 w-2 flex-shrink-0 rounded-full bg-green-500" />
+              <span className="text-sm text-stone-200">
+                Deling er slått på
+                {shareRole === 'owner'
+                  ? ' – du er eier'
+                  : shareRole === 'participant'
+                    ? ' – du har mottatt en deling'
+                    : ''}
+              </span>
+            </div>
+
+            {syncState.shareUrl && (
+              <div className="mt-3 rounded-lg border border-stone-800 bg-stone-950 p-3">
+                <div className="text-xs text-stone-500">Delingslenke</div>
+                <div className="mt-1 break-all text-xs text-stone-300">{syncState.shareUrl}</div>
+                <button
+                  onClick={handleCopyLink}
+                  className="mt-2 rounded-lg bg-stone-800 px-3 py-1.5 text-xs text-stone-200"
+                >
+                  {copied ? 'Kopiert!' : 'Kopier lenke'}
+                </button>
+              </div>
+            )}
+
+            <button
+              onClick={handleSync}
+              disabled={busy !== null}
+              className="mt-3 w-full rounded-lg bg-stone-800 py-2.5 text-sm font-medium text-stone-200 disabled:opacity-50"
+            >
+              {busy === 'sync' ? 'Synkroniserer …' : 'Synkroniser nå'}
+            </button>
+
+            <p className="mt-2 text-sm text-stone-400">
+              {syncState.lastSyncAt
+                ? `Siste synk: ${formatSyncTime(syncState.lastSyncAt)}`
+                : 'Ikke synkronisert ennå.'}
+            </p>
+
+            <button
+              onClick={handleDisableSharing}
+              disabled={busy !== null}
+              className="mt-3 w-full rounded-lg border border-stone-700 py-2 text-sm text-stone-400 disabled:opacity-50"
+            >
+              Slå av deling på denne enheten
+            </button>
+          </>
+        )}
+      </section>
+
+      <section className="mb-5 rounded-xl border border-stone-800 bg-stone-900 p-4">
         <h2 className="font-semibold text-stone-100">Data ({count} viner)</h2>
         <p className="mt-1 text-sm text-stone-400">
           Eksporter eller importer kjelleren som en JSON-fil. Alt lagres lokalt på enheten.
@@ -220,9 +391,10 @@ export default function Settings() {
 
       <section className="rounded-xl border border-stone-800 bg-stone-900 p-4 text-sm text-stone-400">
         <h2 className="font-semibold text-stone-100">FjellVin</h2>
-        <p className="mt-1">Vinkjelleren på hytta · v1.1.0</p>
+        <p className="mt-1">Vinkjelleren på hytta · v1.2.0</p>
         <p className="mt-2">
           Data lagres lokalt på enheten (IndexedDB) og fungerer frakoblet internettilkobling.
+          Valgfri deling med familien lagres i din egen iCloud.
         </p>
       </section>
 

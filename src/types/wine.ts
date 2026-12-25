@@ -38,6 +38,8 @@ export function wineTypeColor(t?: WineType | string): string {
 /** Ein vinflaske i kjelleren. */
 export interface Wine {
   id?: number;
+  /** Globalement unik identitet (UUID) brukt av CloudKit ved deling. */
+  cloudId?: string;
   name: string;
   producer?: string;
   vintage?: string;
@@ -74,8 +76,12 @@ export interface Wine {
 /** Et sted viner oppbevares (f.eks. «Hyttakjelleren», «Stuehyllen»). */
 export interface Location {
   id?: number;
+  /** Globalement unik identitet (UUID) brukt av CloudKit ved deling. */
+  cloudId?: string;
   name: string;
   createdAt: string;
+  /** Sist oppdatert (ISO-dato) – brukt til synk-konfliktløysing. */
+  updatedAt?: string;
 }
 
 /** Normalisert produkt fra Vinmonopolet (via worker). */

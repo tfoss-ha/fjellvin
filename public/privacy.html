@@ -21,19 +21,22 @@
 </head>
 <body>
   <h1>Personvernerklæring for FjellVin</h1>
-  <p class="oppdatert">Sist oppdatert: 23. desember 2026</p>
+  <p class="oppdatert">Sist oppdatert: 25. desember 2026</p>
 
   <p>
     FjellVin er en app for å holde styr på ditt eget vinlager. Verdien av erklæringen er ærlig og
-    enkel: <strong>appen samler ikke inn persondata om deg, og sender ikke dine data til noen av
-    våre servere – fordi vi ikke har noen servere.</strong>
+    enkel: <strong>appen samler ikke inn persondata om deg, og sender ikke dine data til
+    utvikleren – fordi vi ikke har noen servere.</strong> Valgfri deling med familien lagres i
+    din egen iCloud-konto (se pkt. 3).
   </p>
 
   <h2>1. Hvor dataene lagres</h2>
   <p>
     Alt innhold du legger inn i appen – vinnavn, årgang, pris, plassering, notater – lagres
-    <strong>kun lokalt på din enhet</strong> (i enhetens interne database). Appen krever ingen
-    konto og innlogging, og vi har ingen tjenere som mottar, lagrer eller behandler dataene dine.
+    <strong>lokalt på din enhet</strong> (i enhetens interne database), og appen fungerer fullt
+    ut frakoblet internett. Hvis du i tillegg slår på deling (pkt. 3), synkroniseres innholdet
+    via Apples CloudKit til din egen iCloud-konto. Appen krever ingen konto og innlogging hos
+    utvikleren, og vi har ingen tjenere som mottar, lagrer eller behandler dataene dine.
   </p>
 
   <h2>2. Nettverkstrafikk</h2>
@@ -45,37 +48,55 @@
     persondata. Cloudflare kan teknisk logge IP-adresser i samsvar med vanlig driftspraksis.
   </p>
 
-  <h2>3. Kamera</h2>
+  <h2>3. Deling med familien (CloudKit)</h2>
+  <p>
+    Hvis du velger «Del kjelleren» i Innstillinger, synkroniseres kjellerens innhold via Apples
+    CloudKit (iCloud), slik at familiens medlemmer kan se og redigere de samme vinene. Det som
+    synkroniseres er vininformasjon (navn, årgang, pris, antall, plassering, notater, rangeringer
+    og kommentarer) samt steder. <strong>Fotografier lagres kun lokalt på hver enhet</strong> og
+    deles ikke.
+  </p>
+  <p>
+    Dataene lagres i <strong>din egen iCloud-konto</strong> (appens CloudKit-container), ikke på
+    utviklerens servere – vi har ingen servere og ingen tilgang til dataene dine. Apple er
+    databehandler for CloudKit-tjenesten. Delingen er frivillig og kan når som helst slås av i
+    appen; da stopper synkroniseringen på den enheten.
+  </p>
+  <p>
+    Bare personer du selv har sendt delingslenken til, kan bli med i den delte kjelleren.
+  </p>
+
+  <h2>4. Kamera</h2>
   <p>
     Appen ber om tilgang til kameraet <strong>kun</strong> for strekkode-skanneren. Ingen bilder
     lagres eller sendes; kun det avkodede nummeret brukes opp mot Vinmonopolet-oppslaget.
   </p>
 
-  <h2>4. Ingen sporing, ingen annonser</h2>
+  <h2>5. Ingen sporing, ingen annonser</h2>
   <p>
     FjellVin inneholder ingen analyseverktøy, ingen sporing, ingen annonser og ingen
     tredjeparts SDK-er.
   </p>
 
-  <h2>5. Eksport og sikkerhetskopi</h2>
+  <h2>6. Eksport og sikkerhetskopi</h2>
   <p>
     Når du velger eksport/import i Innstillinger, opprettes en JSON-fil som <strong>du</strong>
     kontrollerer og selv velger å lagre eller dele. Filen forlates ikke av appen.
   </p>
 
-  <h2>6. Barn</h2>
+  <h2>7. Barn</h2>
   <p>
     Appen retter seg mot voksne som vil administrere sitt eget vinlager. Den samler ikke inn data
     fra barn og inneholder ingen egenskaper rettet mot barn.
   </p>
 
-  <h2>7. Endringer i denne erklæringen</h2>
+  <h2>8. Endringer i denne erklæringen</h2>
   <p>
     Hvis erklæringen oppdateres (for eksempel ved nye appfunksjoner), vil datoen øverst på denne
     siden bli endret. Vesentlige endringer annonseres i appens release-notater.
   </p>
 
-  <h2>8. Kontakt</h2>
+  <h2>9. Kontakt</h2>
   <div class="boks">
     Spørsmål om personvern eller om appen for øvrig:<br>
     <strong>tbfoss@icloud.com</strong>
