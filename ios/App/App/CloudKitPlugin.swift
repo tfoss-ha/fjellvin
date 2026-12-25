@@ -336,33 +336,53 @@ class CloudKitPlugin: CAPPlugin, CAPBridgedPlugin {
                 newShare.publicPermission = .readWrite
 
                 // CKShare-docs: «Use CKModifyRecordsOperation to save the share
-                // to the server.» — async-versjonen er modifyRecords.
-                // (Same parametere som Apples eigne zones-deling-eksempel.)
-                _ = try await self.container.privateCloudDatabase.modifyRecords(
+                // to the server.»
+                // VIKTIG: med atomically: false kaster modifyRecords IKKE feil ved
+                // mislukka rekkordlagraing – den gjev i staden et PER-REKORD-
+                // resultat i tuple-en («otherwise, the returned tuple includes any
+                // individual record errors»). Tidlegare kode her droppa resultatet
+                // (_ = ...) og trudde alt var OK sjølv om CloudKit avviste share-en.
+                // No leser vi av per-rekord-resultatet direkte.
+                let (saveResults, _) = try await self.container.privateCloudDatabase.modifyRecords(
                     saving: [newShare],
                     deleting: [],
                     savePolicy: .changedKeys,
                     atomically: false
                 )
 
-                // Tre strategiar for å hente URL-en, i rekkjefølgje:
-                // A) det lokale objektet (CloudKit oppdaterer .url etter lagring),
-                // B) zone.share-referansen, C) det faste zone-wide-recordnamnet.
-                // Mislykkast alle, samlar vi diagnostikk til feilmeldinga.
+                // A) Per-rekord-resultatet: hvis CloudKit avviste share-en, er
+                //    den sanne feilen her – ikke i et kastet unntak.
+                var saveOutcomeNote = "ingen resultat for share-rekkorda"
+                if let outcome = saveResults[newShare.recordID] {
+                    switch outcome {
+                    case .failure(let saveError):
+                        call.reject("CloudKit avviste delingen av sona «fjellvin»: \(saveError.localizedDescription)")
+                        return
+                    case .success(let savedRecord):
+                        // B) Server-objektet har som regel url etter lagring.
+                        saveOutcomeNote = "lagra på serveren"
+                        if let share = savedRecord as? CKShare,
+                           let url = share.url?.absoluteString {
+                            call.resolve(["url": url])
+                            return
+                        }
+                        saveOutcomeNote = "lagra på serveren, men url var tom i responsen"
+                    }
+                }
 
-                // A) Det lokale share-objektet.
+                // C) Det lokale share-objektet.
                 if let url = newShare.url?.absoluteString {
                     call.resolve(["url": url])
                     return
                 }
 
-                // B) zone.share-referansen (retry mot propagasjonsforsinkelse).
+                // D) zone.share-referansen (retry mot propagasjonsforsinkelse).
                 if let url = try await self.shareURLFromZone(retries: 3) {
                     call.resolve(["url": url])
                     return
                 }
 
-                // C) Det faste zone-wide-recordnamnet — fang den faktiske feilen.
+                // E) Det faste zone-wide-recordnamnet — fang den faktiske feilen.
                 var zoneWideNote = "funnet, men uten URL"
                 do {
                     let rec = try await self.container.privateCloudDatabase.record(
@@ -380,7 +400,7 @@ class CloudKitPlugin: CAPPlugin, CAPBridgedPlugin {
                 let zones = try await self.container.privateCloudDatabase.allRecordZones()
                 let zone = zones.first(where: { $0.zoneID == Self.ownerZoneID })
                 let zoneNames = zones.map { $0.zoneID.zoneName }.joined(separator: ", ")
-                call.reject("CloudKit lagde delingen, men fant ingen URL. Sonen «fjellvin» funnet: \(zone != nil), delingsreferanse: \(zone?.share != nil), zone-wide: \(zoneWideNote), soner: [\(zoneNames)]")
+                call.reject("CloudKit lagde delingen, men fant ingen URL. modifyRecords: \(saveOutcomeNote). Sonen «fjellvin» funnet: \(zone != nil), delingsreferanse: \(zone?.share != nil), zone-wide: \(zoneWideNote), soner: [\(zoneNames)]")
             } catch {
                 call.reject(error.localizedDescription)
             }
