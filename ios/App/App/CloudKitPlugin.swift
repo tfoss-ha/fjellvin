@@ -317,29 +317,26 @@ class CloudKitPlugin: CAPPlugin, CAPBridgedPlugin {
                 try await self.ensureZone()
 
                 // Allereie delt sona? Returner eksisterande lenkje då.
+                // (zone.share er berre ein CKRecord.Reference – sjølve URL-en
+                // ligg på share-rekkorda, som vi må hente frå database.)
                 let privateZones = try await self.container.privateCloudDatabase.allRecordZones()
                 if let zone = privateZones.first(where: { $0.zoneID.zoneName == Self.zoneName }),
-                   let existingShare = zone.share {
-                    if let url = existingShare.url {
-                        call.resolve(["url": url.absoluteString])
-                        return
-                    }
-                    // Hent sjølve share-rekkorda for å få URL-en.
-                    if let share = try? await self.container.privateCloudDatabase.record(for: existingShare.recordID) as? CKShare,
-                       let url = share.url {
-                        call.resolve(["url": url.absoluteString])
-                        return
-                    }
+                   let shareRef = zone.share,
+                   let record = try? await self.container.privateCloudDatabase.record(for: shareRef.recordID),
+                   let share = record as? CKShare,
+                   let url = share.url {
+                    call.resolve(["url": url.absoluteString])
+                    return
                 }
 
                 // Ny zones-deling med readWrite-tilgang (tilgjengeleg for alle
                 // med lenkja – heile familien kan redigere kjelleren).
-                let share = CKShare(recordZoneID: Self.ownerZoneID)
-                share[CKShare.SystemFieldKey.title] = "FjellVin-kjeller"
-                share.publicPermission = .readWrite
-                _ = try await self.container.privateCloudDatabase.modifyRecords(saving: [share], deleting: [])
+                let newShare = CKShare(recordZoneID: Self.ownerZoneID)
+                newShare[CKShare.SystemFieldKey.title] = "FjellVin-kjeller"
+                newShare.publicPermission = .readWrite
+                _ = try await self.container.privateCloudDatabase.modifyRecords(saving: [newShare], deleting: [])
 
-                var url = share.url
+                var url = newShare.url
                 if url == nil {
                     // fallback: hent den lagra share-rekkorda på nytt.
                     let zones = try await self.container.privateCloudDatabase.allRecordZones()
@@ -420,11 +417,14 @@ class CloudKitPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
 
                 // Eigar: sjekk om eiga sona har ein deling.
+                // (zone.share er ein CKRecord.Reference – hent share-rekkorda for URL.)
                 let privateZones = try await self.container.privateCloudDatabase.allRecordZones()
                 if let zone = privateZones.first(where: { $0.zoneID.zoneName == Self.zoneName }),
-                   let share = zone.share {
+                   let shareRef = zone.share {
                     var result: [String: Any] = ["shared": true, "role": "owner"]
-                    if let url = share.url {
+                    if let record = try? await self.container.privateCloudDatabase.record(for: shareRef.recordID),
+                       let share = record as? CKShare,
+                       let url = share.url {
                         result["url"] = url.absoluteString
                     }
                     call.resolve(result)
