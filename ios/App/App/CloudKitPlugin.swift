@@ -40,7 +40,7 @@ class CloudKitPlugin: CAPPlugin, CAPBridgedPlugin {
     private static let zoneName = "fjellvin"
     private static let ownerZoneID = CKRecordZone.ID(
         zoneName: zoneName,
-        ownerName: CKRecordZone.OwnerName.current
+        ownerName: CKCurrentUserDefaultName
     )
 
     // MARK: - Typer
@@ -63,7 +63,7 @@ class CloudKitPlugin: CAPPlugin, CAPBridgedPlugin {
                     return
                 }
                 switch status {
-                case .possible:
+                case .available:
                     call.resolve(["available": true])
                 case .noAccount:
                     call.resolve(["available": false, "reason": "Ingen iCloud-konto er logget inn"])
@@ -255,7 +255,7 @@ class CloudKitPlugin: CAPPlugin, CAPBridgedPlugin {
             operation.recordZoneFetchCompletionBlock = { _, serverChangeToken, _, moreComing, error in
                 if let error = error {
                     // Utløpt token: null still og start på nytt (berre éin gong).
-                    if let ckError = error as CKError?,
+                    if let ckError = error as? CKError,
                        ckError.code == .changeTokenExpired,
                        !retriedExpired, token != nil {
                         retriedExpired = true
