@@ -83,17 +83,48 @@ export default function Scanner() {
       BarcodeFormat.UPC_E,
       BarcodeFormat.CODE_128,
     ]);
+    // TRY_HARDER gjer decoding meir grundig ( betre treff på litt uskarpe kodar)
+    hints.set(DecodeHintType.TRY_HARDER, true);
     const reader = new BrowserMultiFormatReader(hints);
     let controls: { stop: () => unknown } | null = null;
     let cancelled = false;
 
     (async () => {
       try {
-        controls = await reader.decodeFromVideoDevice(undefined, video, (res) => {
-          if (res && !pausedRef.current && !cancelled) {
-            void processCode(res.getText());
-          }
-        });
+        // Eksplisitte constraint: bakkamera i høg oppløysing.
+        // Utan disse vel iOS standard 640×480, som gjer strekkodane for USkarpe til å fokusere på.
+        controls = await reader.decodeFromConstraints(
+          {
+            video: {
+              facingMode: { ideal: 'environment' },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 },
+              frameRate: { ideal: 30 },
+            },
+            audio: false,
+          },
+          video,
+          (res) => {
+            if (res && !pausedRef.current && !cancelled) {
+              void processCode(res.getText());
+            }
+          },
+        );
+
+        // Be om kontinuerleg autofocus (støtt ikkje overalt – feles i stilla her).
+        try {
+          const stream = video.srcObject as MediaStream | null;
+          const track = stream?.getVideoTracks()[0];
+          void track
+            ?.applyConstraints({
+              advanced: [{ focusMode: 'continuous' } as MediaTrackConstraintSet],
+            })
+            .catch(() => {
+              // ignorer – constrainten finst ikkje på alle plattformer
+            });
+        } catch {
+          // ignerer
+        }
       } catch {
         if (!cancelled) {
           setCameraError(
@@ -142,7 +173,7 @@ export default function Scanner() {
     <div className="flex h-full flex-col">
       <header className="p-4 pb-3">
         <h1 className="text-2xl font-bold">Skann strekkode</h1>
-        <p className="text-stone-400">Hold EAN-koden innenfor ramen</p>
+        <p className="text-stone-400">Hold koden innenfor ramen – god belysning hjelper fokuset</p>
       </header>
 
       {!result ? (
