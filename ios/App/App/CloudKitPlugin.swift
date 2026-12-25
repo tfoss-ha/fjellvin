@@ -318,16 +318,11 @@ class CloudKitPlugin: CAPPlugin, CAPBridgedPlugin {
 
                 try await self.ensureZone()
 
-                // Zone-wide shares har eit FAST recordName: CKRecordNameZoneWideShare.
-                // Det gjer at vi kan hente share-rekkorda direkte utan å gå via
-                // sona sin .share-ref (som kan vere cache-stale).
-                let shareRecordID = CKRecord.ID(
-                    recordName: CKRecordNameZoneWideShare,
-                    zoneID: Self.ownerZoneID
-                )
-
-                // Allereie delt sona? Returner eksisterande lenkje då.
-                if let record = try? await self.container.privateCloudDatabase.record(for: shareRecordID),
+                // Sjekk om sona allereie har ein deling via zone.share-referansen.
+                let existingZones = try await self.container.privateCloudDatabase.allRecordZones()
+                if let existingZone = existingZones.first(where: { $0.zoneID == Self.ownerZoneID }),
+                   let existingShareRef = existingZone.share,
+                   let record = try? await self.container.privateCloudDatabase.record(for: existingShareRef.recordID),
                    let existingShare = record as? CKShare,
                    let url = existingShare.url {
                     call.resolve(["url": url.absoluteString])
@@ -342,20 +337,37 @@ class CloudKitPlugin: CAPPlugin, CAPBridgedPlugin {
 
                 // CKShare-docs: «Use CKModifyRecordsOperation to save the share
                 // to the server.» — async-versjonen er modifyRecords.
+                // (Same parametere som Apples eigne zones-deling-eksempel.)
                 _ = try await self.container.privateCloudDatabase.modifyRecords(
                     saving: [newShare],
                     deleting: [],
-                    savePolicy: .allKeys,
-                    atomically: true
+                    savePolicy: .changedKeys,
+                    atomically: false
                 )
 
                 // modifyRecords fyller ikkje inn url på det lokale objektet.
-                // Hent share-rekkorda frå server via det faste recordNamnet.
-                // (record(for:) kastar ved feil, så try? gjer den optional.)
-                guard let record = try? await self.container.privateCloudDatabase.record(for: shareRecordID),
-                      let share = record as? CKShare,
-                      let url = share.url else {
-                    call.reject("CloudKit lagde delinga, men fann ikkje URL. Kontroller at iCloud-containeren «iCloud.no.tfoss.fjellvin» finst i Production-miljøet i CloudKit Dashboard.")
+                // Følg Apples mønster: hent sona og bruk zone.share-referansen.
+                // Retry eit par gonger dersom share-referansen ikkje er propagert ennå.
+                var updatedZone: CKRecordZone?
+                for attempt in 0..<3 {
+                    let zones = try await self.container.privateCloudDatabase.allRecordZones()
+                    updatedZone = zones.first(where: { $0.zoneID == Self.ownerZoneID })
+                    if updatedZone?.share != nil {
+                        break
+                    }
+                    if attempt < 2 {
+                        try await Task.sleep(nanoseconds: 500_000_000)
+                    }
+                }
+
+                guard let finalZone = updatedZone, let shareRef = finalZone.share else {
+                    call.reject("CloudKit lagde delinga, men fann ikkje share-referansen på sona «fjellvin».")
+                    return
+                }
+
+                let shareRecord = try await self.container.privateCloudDatabase.record(for: shareRef.recordID)
+                guard let share = shareRecord as? CKShare, let url = share.url else {
+                    call.reject("CloudKit fann delinga, men URL-en er ikkje tilgjengeleg ennå. Prøv igjen om eit par sekund.")
                     return
                 }
                 call.resolve(["url": url.absoluteString])
