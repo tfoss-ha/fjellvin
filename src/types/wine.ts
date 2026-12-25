@@ -17,7 +17,7 @@ export const WINE_TYPES: WineTypeMeta[] = [
   { value: 'rodvin', label: 'Rødvin', color: '#9f1239' },
   { value: 'hvitvin', label: 'Hvitvin', color: '#ca8a04' },
   { value: 'rosevin', label: 'Rosé', color: '#db2777' },
-  { value: 'mousserende', label: 'Mousserende', color: '#eab308' },
+  { value: 'mousserende', label: 'Musserende', color: '#eab308' },
   { value: 'dessertvin', label: 'Dessertvin', color: '#b45309' },
   { value: 'sterkvin', label: 'Sterkvin', color: '#92400e' },
   { value: 'anneat', label: 'Annet', color: '#57534e' },
