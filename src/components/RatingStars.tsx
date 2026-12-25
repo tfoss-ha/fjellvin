@@ -17,7 +17,7 @@ export default function RatingStars({ rating = 0, onChange, size = 'md' }: Props
               type="button"
               onClick={() => onChange(n === rating ? 0 : n)}
               className={`${starSize} leading-none transition ${filled ? 'text-amber-400' : 'text-stone-600'}`}
-              aria-label={`Sett ${n} stjerner`}
+              aria-label={`Sett ${n} ${n === 1 ? 'stjerne' : 'stjerner'}`}
             >
               ★
             </button>

@@ -97,7 +97,7 @@ export default function Scanner() {
       } catch {
         if (!cancelled) {
           setCameraError(
-            'Fikk ikke tilgang til kamera. Sjekk at kameraer er tillatt, og at siden kjører over https.',
+            'Fikk ikke tilgang til kamera. Sjekk at kameraet er tillatt, og at siden kjører over https.',
           );
         }
       }
@@ -120,12 +120,12 @@ export default function Scanner() {
   const subtractOne = async (wineId: number, quantity: number) => {
     if (quantity <= 0) return;
     await adjustQuantity(wineId, -1);
-    showFeedback(`−1 flaske · ${quantity - 1} att`);
+    showFeedback(`−1 flaske · ${quantity - 1} igjen`);
   };
 
   const addOne = async (wineId: number, quantity: number) => {
     await adjustQuantity(wineId, 1);
-    showFeedback(`+1 flaske · ${quantity + 1} att`);
+    showFeedback(`+1 flaske · ${quantity + 1} igjen`);
   };
 
   const addToForm = (product: VinmonopoletProduct | null, barcode: string) => {
@@ -183,7 +183,9 @@ export default function Scanner() {
                     />
                     <div className="min-w-0">
                       <div className="truncate font-semibold text-stone-100">{scannedWine.name}</div>
-                      <div className="text-sm text-stone-400">{scannedWine.quantity} flasker</div>
+                      <div className="text-sm text-stone-400">
+                        {scannedWine.quantity} {scannedWine.quantity === 1 ? 'flaske' : 'flasker'}
+                      </div>
                     </div>
                   </div>
                   {feedback && (
