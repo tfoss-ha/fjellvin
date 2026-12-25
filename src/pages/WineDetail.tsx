@@ -121,7 +121,6 @@ export default function WineDetail() {
           onClick={() => navigate(-1)}
           className="absolute left-3 top-3 rounded-full bg-black/50 p-2 text-white backdrop-blur"
           aria-label="Tilbake"
-          style={{ marginTop: 'env(safe-area-inset-top)' }}
         >
           <IconChevronLeft className="h-6 w-6" />
         </button>
