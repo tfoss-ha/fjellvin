@@ -111,9 +111,8 @@ class CloudKitPlugin: CAPPlugin, CAPBridgedPlugin {
     /** Oppretter sona «fjellvin» i private database om ho ikkje finst frå før. */
     private func ensureZone() async throws {
         let zone = CKRecordZone(zoneID: Self.ownerZoneID)
-        // Eksplisitt påkrevd for zone-deling (custom zones har dette som
-        // default, men vi set det for å vere sikker).
-        zone.capabilities = .zoneWideSharing
+        // Custom zones i private database har zoneWideSharing som default —
+        // capabilities er get-only, så vi kan (treng ikkje) setje han.
         _ = try await container.privateCloudDatabase.save(zone)
     }
 
@@ -352,7 +351,8 @@ class CloudKitPlugin: CAPPlugin, CAPBridgedPlugin {
 
                 // modifyRecords fyller ikkje inn url på det lokale objektet.
                 // Hent share-rekkorda frå server via det faste recordNamnet.
-                guard let record = try await self.container.privateCloudDatabase.record(for: shareRecordID),
+                // (record(for:) kastar ved feil, så try? gjer den optional.)
+                guard let record = try? await self.container.privateCloudDatabase.record(for: shareRecordID),
                       let share = record as? CKShare,
                       let url = share.url else {
                     call.reject("CloudKit lagde delinga, men fann ikkje URL. Kontroller at iCloud-containeren «iCloud.no.tfoss.fjellvin» finst i Production-miljøet i CloudKit Dashboard.")
