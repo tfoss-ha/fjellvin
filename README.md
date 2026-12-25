@@ -8,7 +8,7 @@ Vinkjeller-app (PWA) for hytta – registrer flasker, skann strekkoder, få med 
 - **Vinfakta og notater** – årgang, type, region, druer, alkohol, plassering, smaksnotater og stjerner
 - **Strekkode-skanning** – kamera-skann EAN-kode; kjente viner økes med én flaske, nye viners hentes fra Vinmonopolet
 - **Priser og verdi** – pris per flaske og samlet kjellerverdi; totalpris kan skjules (Innstillinger → Visning)
-- **Steder** – velg hvor vinene oppbevares (f.eks. Myrland, Fornebu, Spangereid), oversikt per sted og flytt av viner mellom steder
+- **Steder** – opprett dine egne lagersteder i Innstillinger, oversikt per sted og flytt av viner mellom steder
 - **Vinmonopolet-oppslag** – søk på navn i appen for å autofylle fakta (worker er forhåndsvalgt, se under)
 - **Backup** – eksporter/importer hele kjelleren som JSON-fil
 

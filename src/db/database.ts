@@ -77,33 +77,26 @@ export async function deleteLocation(id: number): Promise<void> {
   });
 }
 
-/** Standardsteder som opprettes ved første oppstart. */
-export const DEFAULT_LOCATIONS = ['Myrland', 'Fornebu', 'Spangereid'];
+const PREDEFINED_CLEANUP_KEY = 'fjellvin.predefinedLocationsRemoved';
 
-const SEEDED_KEY = 'fjellvin.seededLocations';
-const RENAMED_KEY = 'fjellvin.renamedMyklandToMyrland';
+/** Steder appen auto-opprettet i eldre versjoner – skal ikke finnes lenger. */
+const PREDEFINED_LOCATION_NAMES = ['Myrland', 'Mykland', 'Fornebu', 'Spangereid'];
 
 /**
- * Oppretter standardstedene første gang appen åpnes.
- * Har brukeren allerede laget egne steder, gjøres ingenting.
+ * Engangsopprydding: fjerner de forhåndsdefinerte stedene fra eldre
+ * versjoner. Steder er nå kun brukerdefinerte (Innstillinger → Steder).
+ * Viner som lå på et av de gamle stedene blir «Ikke angitt».
  */
-export async function ensureDefaultLocations(): Promise<void> {
+export async function removePredefinedLocations(): Promise<void> {
   try {
-    // Engangsretting: «Mykland» var en skrivefeil i v0.2.1 – hei til «Myrland».
-    if (!localStorage.getItem(RENAMED_KEY)) {
-      localStorage.setItem(RENAMED_KEY, '1');
-      const wrong = await db.locations.where('name').equals('Mykland').toArray();
-      for (const loc of wrong) {
-        if (loc.id != null) await renameLocation(loc.id, 'Myrland');
+    if (localStorage.getItem(PREDEFINED_CLEANUP_KEY)) return;
+    for (const name of PREDEFINED_LOCATION_NAMES) {
+      const matches = await db.locations.where('name').equals(name).toArray();
+      for (const loc of matches) {
+        if (loc.id != null) await deleteLocation(loc.id);
       }
     }
-    if (localStorage.getItem(SEEDED_KEY)) return;
-    localStorage.setItem(SEEDED_KEY, '1');
-    const count = await db.locations.count();
-    if (count > 0) return;
-    for (const name of DEFAULT_LOCATIONS) {
-      await addLocation(name);
-    }
+    localStorage.setItem(PREDEFINED_CLEANUP_KEY, '1');
   } catch {
     // ignorer (f.eks. privat nettlesermodus)
   }

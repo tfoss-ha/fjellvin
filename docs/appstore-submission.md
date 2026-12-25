@@ -42,7 +42,7 @@ REGISTRER RASKT
 Søk opp vinen i Vinmonopolet mens du handler, og la appen fylle ut navn, årgang, bilde og pris automatisk. Eller scan strekkoden i butikken for samme effekt.
 
 FLERE LAGERPUNKTER
-Fordel vinene på plasser – Myrland, Fornebu, Spangereid eller dine egne – og flytt enkeltvis mellom lagrene når anledningen byr seg.
+Fordel vinene på plassene dine – opprett lagrene du vil bruke i Innstillinger, og flytt vinene enkeltvis mellom dem når anledningen byr seg.
 
 OVERSIKT SOM VIRKER
 Se oversikt over lageret, verdien og plasseringene. Skjul totalprisen med ett trykk når du vil vise appen for andre.

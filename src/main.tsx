@@ -1,10 +1,10 @@
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { ensureDefaultLocations } from './db/database'
+import { removePredefinedLocations } from './db/database'
 import App from './App.tsx'
 import './index.css'
 
-void ensureDefaultLocations()
+void removePredefinedLocations()
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
