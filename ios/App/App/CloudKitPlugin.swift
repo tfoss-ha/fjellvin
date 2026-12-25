@@ -345,36 +345,69 @@ class CloudKitPlugin: CAPPlugin, CAPBridgedPlugin {
                     atomically: false
                 )
 
-                // modifyRecords fyller ikkje inn url på det lokale objektet.
-                // Følg Apples mønster: hent sona og bruk zone.share-referansen.
-                // Retry eit par gonger dersom share-referansen ikkje er propagert ennå.
-                var updatedZone: CKRecordZone?
-                for attempt in 0..<3 {
-                    let zones = try await self.container.privateCloudDatabase.allRecordZones()
-                    updatedZone = zones.first(where: { $0.zoneID == Self.ownerZoneID })
-                    if updatedZone?.share != nil {
-                        break
-                    }
-                    if attempt < 2 {
-                        try await Task.sleep(nanoseconds: 500_000_000)
-                    }
-                }
+                // Tre strategiar for å hente URL-en, i rekkjefølgje:
+                // A) det lokale objektet (CloudKit oppdaterer .url etter lagring),
+                // B) zone.share-referansen, C) det faste zone-wide-recordnamnet.
+                // Mislykkast alle, samlar vi diagnostikk til feilmeldinga.
 
-                guard let finalZone = updatedZone, let shareRef = finalZone.share else {
-                    call.reject("CloudKit lagde delingen, men fant ikke delingsreferansen på sonen «fjellvin».")
+                // A) Det lokale share-objektet.
+                if let url = newShare.url?.absoluteString {
+                    call.resolve(["url": url])
                     return
                 }
 
-                let shareRecord = try await self.container.privateCloudDatabase.record(for: shareRef.recordID)
-                guard let share = shareRecord as? CKShare, let url = share.url else {
-                    call.reject("CloudKit fant delingen, men URL-en er ikke tilgjengelig ennå. Prøv igjen om et par sekunder.")
+                // B) zone.share-referansen (retry mot propagasjonsforsinkelse).
+                if let url = try await self.shareURLFromZone(retries: 3) {
+                    call.resolve(["url": url])
                     return
                 }
-                call.resolve(["url": url.absoluteString])
+
+                // C) Det faste zone-wide-recordnamnet — fang den faktiske feilen.
+                var zoneWideNote = "funnet, men uten URL"
+                do {
+                    let rec = try await self.container.privateCloudDatabase.record(
+                        for: CKRecord.ID(recordName: CKRecordNameZoneWideShare, zoneID: Self.ownerZoneID)
+                    )
+                    if let share = rec as? CKShare, let url = share.url?.absoluteString {
+                        call.resolve(["url": url])
+                        return
+                    }
+                } catch {
+                    zoneWideNote = "feil: \(error.localizedDescription)"
+                }
+
+                // Diagnose: kva som finst på serveren?
+                let zones = try await self.container.privateCloudDatabase.allRecordZones()
+                let zone = zones.first(where: { $0.zoneID == Self.ownerZoneID })
+                let zoneNames = zones.map { $0.zoneID.zoneName }.joined(separator: ", ")
+                call.reject("CloudKit lagde delingen, men fant ingen URL. Sonen «fjellvin» funnet: \(zone != nil), delingsreferanse: \(zone?.share != nil), zone-wide: \(zoneWideNote), soner: [\(zoneNames)]")
             } catch {
                 call.reject(error.localizedDescription)
             }
         }
+    }
+
+    /**
+     * Hent delings-URL via zone.share-referansen i private database.
+     * - Parameter retries: talet på forsøk (retry mot propagasjonsforsinkelse).
+     */
+    private func shareURLFromZone(retries: Int) async throws -> String? {
+        var attemptsLeft = retries
+        while attemptsLeft > 0 {
+            let zones = try await container.privateCloudDatabase.allRecordZones()
+            if let zone = zones.first(where: { $0.zoneID == Self.ownerZoneID }),
+               let shareRef = zone.share,
+               let rec = try? await container.privateCloudDatabase.record(for: shareRef.recordID),
+               let share = rec as? CKShare,
+               let url = share.url?.absoluteString {
+                return url
+            }
+            attemptsLeft -= 1
+            if attemptsLeft > 0 {
+                try await Task.sleep(nanoseconds: 600_000_000)
+            }
+        }
+        return nil
     }
 
     // MARK: - acceptShare
