@@ -245,9 +245,9 @@ async function runSync(): Promise<SyncOutcome> {
     return { ok: false, message: 'Deling er ikke skrudd på.' };
   }
 
-  const avail = await CloudKit.isAvailable().catch(() => ({
+  const avail = await CloudKit.isAvailable().catch((e) => ({
     available: false,
-    reason: 'CloudKit-plugin utilgjengelig',
+    reason: `CloudKit utilgjengelig: ${e instanceof Error ? e.message : String(e)}`,
   }));
   if (!avail.available) {
     return { ok: false, message: avail.reason ?? 'CloudKit er ikke tilgjengelig.' };
@@ -290,9 +290,9 @@ async function runSync(): Promise<SyncOutcome> {
  * readWrite-tilgang og hent eventuelle endringar. Returnerer delingslenkja.
  */
 export async function enableSharing(): Promise<{ ok: boolean; message: string; url?: string }> {
-  const avail = await CloudKit.isAvailable().catch(() => ({
+  const avail = await CloudKit.isAvailable().catch((e) => ({
     available: false,
-    reason: 'CloudKit-plugin utilgjengelig',
+    reason: `CloudKit utilgjengelig: ${e instanceof Error ? e.message : String(e)}`,
   }));
   if (!avail.available) {
     return { ok: false, message: avail.reason ?? 'CloudKit er ikke tilgjengelig.' };
