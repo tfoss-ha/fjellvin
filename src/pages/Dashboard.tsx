@@ -148,7 +148,11 @@ export default function Dashboard() {
             {locations.map((loc) => {
               const entry = byPlace.get(loc.id!) ?? { bottles: 0, value: 0 };
               return (
-                <div key={loc.id} className="rounded-xl border border-stone-800 bg-stone-900 p-4">
+                <Link
+                  key={loc.id}
+                  to={`/viner?sted=${loc.id}`}
+                  className="rounded-xl border border-stone-800 bg-stone-900 p-4 transition active:scale-[0.98]"
+                >
                   <div className="truncate font-semibold text-stone-100">{loc.name}</div>
                   <div className="mt-1 text-sm text-stone-400">
                     {formatNumber(entry.bottles)} {entry.bottles === 1 ? 'flaske' : 'flasker'}
@@ -156,11 +160,14 @@ export default function Dashboard() {
                   <div className="mt-0.5 text-sm font-medium tabular-nums text-wine-light">
                     {hiddenValue ?? formatNOK(entry.value)}
                   </div>
-                </div>
+                </Link>
               );
             })}
             {unassigned && unassigned.bottles > 0 && (
-              <div className="rounded-xl border border-dashed border-stone-700 bg-stone-900/50 p-4">
+              <Link
+                to="/viner?sted=none"
+                className="rounded-xl border border-dashed border-stone-700 bg-stone-900/50 p-4 transition active:scale-[0.98]"
+              >
                 <div className="truncate font-semibold text-stone-400">Ikke angitt</div>
                 <div className="mt-1 text-sm text-stone-500">
                   {formatNumber(unassigned.bottles)} {unassigned.bottles === 1 ? 'flaske' : 'flasker'}
@@ -168,7 +175,7 @@ export default function Dashboard() {
                 <div className="mt-0.5 text-sm font-medium tabular-nums text-stone-400">
                   {hiddenValue ?? formatNOK(unassigned.value)}
                 </div>
-              </div>
+              </Link>
             )}
           </div>
         </section>
@@ -184,7 +191,11 @@ export default function Dashboard() {
               const count = stats.byType.get(t.value) ?? 0;
               const pct = (count / maxTypeCount) * 100;
               return (
-                <div key={t.value} className="flex items-center gap-3">
+                <Link
+                  key={t.value}
+                  to={`/viner?type=${t.value}`}
+                  className="flex items-center gap-3 transition active:scale-[0.99]"
+                >
                   <span className="w-24 flex-shrink-0 text-sm text-stone-300">{t.label}</span>
                   <div className="h-2.5 flex-1 overflow-hidden rounded-full bg-stone-800">
                     <div
@@ -195,7 +206,7 @@ export default function Dashboard() {
                   <span className="w-8 flex-shrink-0 text-right text-sm tabular-nums text-stone-400">
                     {count}
                   </span>
-                </div>
+                </Link>
               );
             })}
           </div>

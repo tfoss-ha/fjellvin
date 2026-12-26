@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { db } from '../db/database';
 import { WINE_TYPES, totalQuantity, type WineType } from '../types/wine';
 import WineCard from '../components/WineCard';
@@ -11,10 +11,33 @@ type SortKey = 'name' | 'updated' | 'quantity';
 
 export default function WineList() {
   const [query, setQuery] = useState('');
-  const [typeFilter, setTypeFilter] = useState<WineType | 'alle'>('alle');
-  const [placeFilter, setPlaceFilter] = useState<number | 'alle' | 'none'>('alle');
   const [sort, setSort] = useState<SortKey>('name');
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
+
+  // Stad- og typefilter ligg i URL-en, slik at Oversikt kan lenkje hit med valt filter.
+  const typeFilter = (searchParams.get('type') as WineType | null) ?? 'alle';
+  const placeParam = searchParams.get('sted');
+  const placeFilter: number | 'alle' | 'none' =
+    placeParam === 'none'
+      ? 'none'
+      : placeParam != null && Number.isFinite(Number(placeParam))
+        ? Number(placeParam)
+        : 'alle';
+
+  const setTypeFilter = (t: WineType | 'alle') => {
+    const next = new URLSearchParams(searchParams);
+    if (t === 'alle') next.delete('type');
+    else next.set('type', t);
+    setSearchParams(next, { replace: true });
+  };
+  const setPlaceFilter = (p: number | 'alle' | 'none') => {
+    const next = new URLSearchParams(searchParams);
+    if (p === 'alle') next.delete('sted');
+    else if (p === 'none') next.set('sted', 'none');
+    else next.set('sted', String(p));
+    setSearchParams(next, { replace: true });
+  };
 
   const wines = useLiveQuery(() => db.wines.toArray(), []) ?? [];
   const locations = useLiveQuery(() => db.locations.toArray(), []) ?? [];
