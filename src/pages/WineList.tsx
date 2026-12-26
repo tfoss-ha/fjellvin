@@ -105,7 +105,7 @@ export default function WineList() {
       ) : (
         <div className="space-y-2.5">
           {filtered.map((w) => (
-            <WineCard key={w.id} wine={w} />
+            <WineCard key={w.id} wine={w} locations={locations} />
           ))}
         </div>
       )}
