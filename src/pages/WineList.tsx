@@ -67,7 +67,7 @@ export default function WineList() {
   }, [wines, query, typeFilter, placeFilter, sort]);
 
   return (
-    <div className="p-4">
+    <div className="p-4" style={{ paddingBottom: 'calc(4.5rem + env(safe-area-inset-bottom))' }}>
       <header className="mb-4 flex items-center justify-between gap-3">
         <h1 className="text-2xl font-bold">Viner</h1>
         <select

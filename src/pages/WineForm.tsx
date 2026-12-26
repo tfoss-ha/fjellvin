@@ -388,7 +388,7 @@ export default function WineForm() {
                       e.target.value === '' ? 0 : Math.max(0, Math.round(Number(e.target.value))),
                     )
                   }
-                  className={`${inputCls} w-20 flex-shrink-0 text-center`}
+                  className="w-20 flex-shrink-0 rounded-lg border border-stone-700 bg-stone-900 px-3 py-2.5 text-center text-stone-100 focus:border-wine focus:outline-none"
                   inputMode="numeric"
                   aria-label="Antall flasker på dette stedet"
                 />

@@ -130,7 +130,9 @@ export async function deleteWine(id: number): Promise<void> {
 /**
  * Øk eller reduser antall flasker (goer aldri under 0). Justerer den første
  * plasseringa; om vinen ikkje har nokon blir det oppretta ei ufordelt
- * plassering. For vanlege vinar med eitt stad er dette uendra opplevd.
+ * plassering. Når siste flaske på ei plassering fjernast, forsvinn plasseringa
+ * i staden for å stå att med 0. For vanlege vinar med eitt stad er dette
+ * uendra opplevd.
  */
 export async function adjustQuantity(id: number, delta: number): Promise<void> {
   await db.transaction('rw', db.wines, db.outbox, async () => {
@@ -142,7 +144,10 @@ export async function adjustQuantity(id: number, delta: number): Promise<void> {
         if (delta > 0) placements.push({ quantity: delta });
       } else {
         const first = placements[0];
-        placements[0] = { ...first, quantity: Math.max(0, first.quantity + delta) };
+        const next = Math.max(0, first.quantity + delta);
+        // Siste flaske fjerna: plasseringa forsvinn i staden for å stå att med 0.
+        if (next === 0) placements.splice(0, 1);
+        else placements[0] = { ...first, quantity: next };
       }
       await db.wines.update(id, { placements, updatedAt: new Date().toISOString() });
       await queueUpsert('wine', cloudId);
@@ -165,10 +170,10 @@ export async function adjustPlacementQuantity(
     const placements: WinePlacement[] = [...(wine.placements ?? [])];
     if (index < 0 || index >= placements.length) return;
     const cloudId = await ensureWineCloudId(wine);
-    placements[index] = {
-      ...placements[index],
-      quantity: Math.max(0, placements[index].quantity + delta),
-    };
+    const next = Math.max(0, placements[index].quantity + delta);
+    // Siste flaske fjerna: plasseringa forsvinn i staden for å stå att med 0.
+    if (next === 0) placements.splice(index, 1);
+    else placements[index] = { ...placements[index], quantity: next };
     await db.wines.update(wineId, { placements, updatedAt: new Date().toISOString() });
     await queueUpsert('wine', cloudId);
   });
