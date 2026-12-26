@@ -22,3 +22,15 @@ body {
 * {
   -webkit-tap-highlight-color: transparent;
 }
+
+/*
+ * iOS zoomar automatisk inn i eit skjemafelt når font-størrelsen er under
+ * 16px og tastaturet kjem opp — og i ein WKWebView (Capacitor) kan den
+ * zoomen setje seg fast slik at han ikkje latent nullstillast utan omstart.
+ * Tving difor 16px på alle felt så ikkje auto-zoom utløysast.
+ */
+input,
+textarea,
+select {
+  font-size: 16px !important;
+}
