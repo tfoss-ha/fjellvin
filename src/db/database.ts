@@ -133,7 +133,7 @@ export async function deleteWine(id: number): Promise<void> {
  * plassering. For vanlege vinar med eitt stad er dette uendra opplevd.
  */
 export async function adjustQuantity(id: number, delta: number): Promise<void> {
-  await db.transaction('rw', db.wines, async () => {
+  await db.transaction('rw', db.wines, db.outbox, async () => {
     const wine = await db.wines.get(id);
     if (wine) {
       const cloudId = await ensureWineCloudId(wine);
@@ -159,7 +159,7 @@ export async function adjustPlacementQuantity(
   index: number,
   delta: number,
 ): Promise<void> {
-  await db.transaction('rw', db.wines, async () => {
+  await db.transaction('rw', db.wines, db.outbox, async () => {
     const wine = await db.wines.get(wineId);
     if (!wine) return;
     const placements: WinePlacement[] = [...(wine.placements ?? [])];
@@ -180,7 +180,7 @@ export async function addPlacement(
   placeId: number | undefined,
   quantity: number,
 ): Promise<void> {
-  await db.transaction('rw', db.wines, async () => {
+  await db.transaction('rw', db.wines, db.outbox, async () => {
     const wine = await db.wines.get(wineId);
     if (!wine) return;
     const cloudId = await ensureWineCloudId(wine);
@@ -195,7 +195,7 @@ export async function addPlacement(
 
 /** Fjerner ei plassering (indeks i placements[]) frå ein vin. */
 export async function removePlacement(wineId: number, index: number): Promise<void> {
-  await db.transaction('rw', db.wines, async () => {
+  await db.transaction('rw', db.wines, db.outbox, async () => {
     const wine = await db.wines.get(wineId);
     if (!wine) return;
     const placements: WinePlacement[] = [...(wine.placements ?? [])];
