@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { BrowserMultiFormatReader } from '@zxing/browser';
 import { BarcodeFormat, DecodeHintType } from '@zxing/library';
-import { db, adjustQuantity, findByBarcode } from '../db/database';
+import { db, adjustQuantity, adjustPlacementQuantity, findByBarcode } from '../db/database';
 import { lookupBarcode } from '../lib/vinmonopolet';
 import { totalQuantity, type VinmonopoletProduct } from '../types/wine';
 import WineImage from '../components/WineImage';
@@ -22,6 +22,7 @@ export default function Scanner() {
   const [looking, setLooking] = useState(false);
   const [manual, setManual] = useState('');
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [pendingDelta, setPendingDelta] = useState<number | null>(null);
   const pausedRef = useRef(false);
   const feedbackTimer = useRef<number | null>(null);
 
@@ -31,6 +32,7 @@ export default function Scanner() {
     async () => (scannedWineId !== undefined ? await db.wines.get(scannedWineId) : undefined),
     [scannedWineId],
   );
+  const locations = useLiveQuery(() => db.locations.toArray(), []) ?? [];
 
   const showFeedback = (msg: string) => {
     setFeedback(msg);
@@ -148,15 +150,37 @@ export default function Scanner() {
     pausedRef.current = false;
   };
 
-  const subtractOne = async (wineId: number, quantity: number) => {
-    if (quantity <= 0) return;
-    await adjustQuantity(wineId, -1);
-    showFeedback(`−1 flaske · ${quantity - 1} igjen`);
+  const placeName = (placeId?: number) =>
+    placeId != null ? locations.find((l) => l.id === placeId)?.name : 'Ikke angitt';
+
+  // Justerer éi plassering (eller første når éi stad) og viser kvittering.
+  const applyDelta = async (wineId: number, index: number | null, delta: number) => {
+    if (index === null) await adjustQuantity(wineId, delta);
+    else await adjustPlacementQuantity(wineId, index, delta);
+    const updated = await db.wines.get(wineId);
+    const total = updated ? totalQuantity(updated) : 0;
+    showFeedback(`${delta > 0 ? '+' : '−'}1 flaske · ${total} igjen`);
   };
 
-  const addOne = async (wineId: number, quantity: number) => {
-    await adjustQuantity(wineId, 1);
-    showFeedback(`+1 flaske · ${quantity + 1} igjen`);
+  const handleAdjust = (delta: number) => {
+    if (result?.kind !== 'wine') return;
+    const wine = scannedWine;
+    if (!wine || wine.id === undefined) return;
+    if (delta < 0 && totalQuantity(wine) <= 0) return;
+    // Fleire stader: spyrr kva stad endringa gjeld. Elles verkar vi direkte.
+    if ((wine.placements ?? []).length > 1) {
+      setPendingDelta(delta);
+    } else {
+      void applyDelta(wine.id, null, delta);
+    }
+  };
+
+  const handlePick = (index: number) => {
+    if (result?.kind !== 'wine') return;
+    const wine = scannedWine;
+    if (!wine?.id || pendingDelta === null) return;
+    void applyDelta(wine.id, index, pendingDelta);
+    setPendingDelta(null);
   };
 
   const addToForm = (product: VinmonopoletProduct | null, barcode: string) => {
@@ -227,7 +251,7 @@ export default function Scanner() {
                   )}
                   <div className="mt-4 space-y-2">
                     <button
-                      onClick={() => void subtractOne(result.wineId, totalQuantity(scannedWine))}
+                      onClick={() => handleAdjust(-1)}
                       disabled={totalQuantity(scannedWine) <= 0}
                       className="w-full rounded-lg bg-wine py-2.5 text-sm font-medium text-white transition active:scale-[0.98] disabled:opacity-40"
                     >
@@ -235,7 +259,7 @@ export default function Scanner() {
                     </button>
                     <div className="flex gap-2">
                       <button
-                        onClick={() => void addOne(result.wineId, totalQuantity(scannedWine))}
+                        onClick={() => handleAdjust(1)}
                         className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-stone-700 py-2.5 text-sm text-stone-200"
                       >
                         <IconPlus className="h-4 w-4" /> Legg til 1 til
@@ -329,6 +353,48 @@ export default function Scanner() {
             </button>
           </div>
         </form>
+      )}
+
+      {pendingDelta !== null && scannedWine && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70"
+          onClick={() => setPendingDelta(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-t-2xl bg-stone-900 p-5 pb-8"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <h2 className="text-lg font-bold">Hvilket sted?</h2>
+            <p className="mt-1 truncate text-sm text-stone-400">
+              {scannedWine.name} · {pendingDelta > 0 ? '+1' : '−1'} flaske
+            </p>
+            <div className="mt-4 max-h-[50vh] space-y-2 overflow-y-auto">
+              {(scannedWine.placements ?? []).map((p, i) => {
+                const disabled = pendingDelta < 0 && p.quantity <= 0;
+                const next = Math.max(0, p.quantity + pendingDelta);
+                return (
+                  <button
+                    key={i}
+                    disabled={disabled}
+                    onClick={() => handlePick(i)}
+                    className="flex w-full items-center justify-between rounded-xl border border-stone-700 p-3.5 text-left transition active:scale-[0.98] disabled:opacity-40"
+                  >
+                    <span className="text-stone-100">{placeName(p.placeId)}</span>
+                    <span className="text-sm tabular-nums text-stone-400">
+                      {p.quantity} → {next}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <button
+              onClick={() => setPendingDelta(null)}
+              className="mt-4 w-full rounded-xl border border-stone-700 py-2.5 text-stone-200"
+            >
+              Avbryt
+            </button>
+          </div>
+        </div>
       )}
     </div>
   );
