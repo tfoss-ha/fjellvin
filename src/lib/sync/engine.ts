@@ -3,7 +3,7 @@ import {
   ensureAllCloudIds,
   enqueueAllForSync,
 } from '../../db/database';
-import type { Wine, Location } from '../../types/wine';
+import type { Wine, Location, WinePlacement } from '../../types/wine';
 import { CloudKit, type CKRecordPayload, type ShareRole } from './cloudkit';
 import { loadSyncState, saveSyncState } from './state';
 
@@ -11,11 +11,17 @@ import { loadSyncState, saveSyncState } from './state';
 const RECORD_TYPE = 'CellarItem';
 
 /**
- * Vin serialisert for synk. placeId er eit lokalt nummerekkeId som ikkje er
- * gyldig på tvers av einingar, så under synk byter vi det ut mot staden si
- * cloudId (placeCloudId). Ved mottaking mappar vi tilbake til lokalt placeId.
+ * Ei plassering serialisert for synk. placeId er eit lokalt nummerekkeId som
+ * ikkje er gyldig på tvers av einingar, så under synk byter vi det ut mot
+ * staden si cloudId (placeCloudId). Ved mottaking mappar vi tilbake.
  */
-type SyncedWine = Omit<Wine, 'placeId'> & { placeCloudId?: string };
+interface SyncedPlacement {
+  placeCloudId?: string;
+  quantity: number;
+}
+
+/** Vin serialisert for synk: plasseringer med placeCloudId i staden for placeId. */
+type SyncedWine = Omit<Wine, 'placements'> & { placements: SyncedPlacement[] };
 
 export interface SyncOutcome {
   ok: boolean;
@@ -34,13 +40,15 @@ function wineToPayload(w: Wine, locIdToCloudId: Map<number, string>): CKRecordPa
   // photoData (lokalt base64-foto) er store og blir ikkje synkronisert – dei
   // held seg på den eiga eininga. imageUrl (liten URL) følger med.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { placeId, photoData, ...rest } = w;
+  const { photoData, placements, ...rest } = w;
   void photoData;
-  const synced: SyncedWine = { ...rest };
-  if (placeId != null) {
-    const cloudId = locIdToCloudId.get(placeId);
-    if (cloudId) synced.placeCloudId = cloudId;
-  }
+  const synced: SyncedWine = {
+    ...rest,
+    placements: (placements ?? []).map((p) => {
+      const cloudId = p.placeId != null ? locIdToCloudId.get(p.placeId) : undefined;
+      return cloudId ? { placeCloudId: cloudId, quantity: p.quantity } : { quantity: p.quantity };
+    }),
+  };
   return {
     recordType: RECORD_TYPE,
     recordName: w.cloudId!,
@@ -117,13 +125,15 @@ async function applyRemoteWine(
 ): Promise<void> {
   const synced = JSON.parse(p.fields.data) as SyncedWine;
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { id: _staleId, placeCloudId, ...rest } = synced;
-  const local = { ...rest } as Wine;
+  const { id: _staleId, placements, ...rest } = synced;
+  const local = {
+    ...rest,
+    placements: (placements ?? []).map((sp) => ({
+      placeId: sp.placeCloudId != null ? cloudIdToLocId.get(sp.placeCloudId) : undefined,
+      quantity: sp.quantity,
+    })),
+  } as Wine;
   local.cloudId = p.recordName;
-  if (placeCloudId != null) {
-    const localId = cloudIdToLocId.get(placeCloudId);
-    if (localId != null) local.placeId = localId;
-  }
 
   const existing = await db.wines.where('cloudId').equals(p.recordName).first();
   if (existing) {
@@ -173,12 +183,32 @@ async function applyRemoteDelete(recordName: string): Promise<boolean> {
   }
   const loc = await db.locations.where('cloudId').equals(recordName).first();
   if (loc?.id != null) {
-    // Fjern placeId frå viner som låg på staden (samle logikk som deleteLocation)
-    const affected = await db.wines.where('placeId').equals(loc.id).toArray();
+    // Fjern plasseringar som peikar på det sletta staden og flytt antalet til
+    // «Ikke angitt» (speglar deleteLocation lokalt, slik at flaskene ikkje gjekk tapt).
+    const allWines = await db.wines.toArray();
+    const affected = allWines.filter((w) =>
+      (w.placements ?? []).some((pl) => pl.placeId === loc.id),
+    );
     if (affected.length > 0) {
-      await db.wines.bulkPut(
-        affected.map(({ placeId: _p, ...rest }) => rest as Wine),
-      );
+      const updated: Wine[] = [];
+      for (const w of affected) {
+        const placements: WinePlacement[] = [];
+        let unassignedQty = 0;
+        for (const pl of w.placements ?? []) {
+          if (pl.placeId === loc.id) {
+            unassignedQty += pl.quantity;
+          } else {
+            placements.push({ ...pl });
+          }
+        }
+        if (unassignedQty > 0) {
+          const existingUnassigned = placements.find((pl) => pl.placeId == null);
+          if (existingUnassigned) existingUnassigned.quantity += unassignedQty;
+          else placements.push({ quantity: unassignedQty });
+        }
+        updated.push({ ...w, placements });
+      }
+      await db.wines.bulkPut(updated);
     }
     await db.locations.delete(loc.id);
     return true;

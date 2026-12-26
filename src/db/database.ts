@@ -1,5 +1,5 @@
 import Dexie, { type Table } from 'dexie';
-import type { Wine, Location } from '../types/wine';
+import type { Wine, Location, WinePlacement } from '../types/wine';
 
 /** Ein ulåst endring som skal pushes til CloudKit ved neste synkronisering. */
 export interface OutboxEntry {
@@ -30,6 +30,23 @@ export class FjellVinDB extends Dexie {
       locations: '++id, name, cloudId',
       outbox: '++id, entity, cloudId, timestamp',
     });
+    // v4: fleire stader per vin. placeId + quantity blir til placements[].
+    this.version(4)
+      .stores({
+        wines: '++id, name, wineType, country, region, vintage, barcode, updatedAt, cloudId',
+        locations: '++id, name, cloudId',
+        outbox: '++id, entity, cloudId, timestamp',
+      })
+      .upgrade((tx) => {
+        return tx.table('wines').toCollection().modify((wine) => {
+          const legacy = wine as Wine & { quantity?: number; placeId?: number };
+          const qty = typeof legacy.quantity === 'number' ? legacy.quantity : 0;
+          const placeId = legacy.placeId;
+          legacy.placements = placeId != null ? [{ placeId, quantity: qty }] : [{ quantity: qty }];
+          delete legacy.placeId;
+          delete legacy.quantity;
+        });
+      });
   }
 }
 
@@ -110,16 +127,83 @@ export async function deleteWine(id: number): Promise<void> {
   if (wine?.cloudId) await queueDelete('wine', wine.cloudId);
 }
 
-/** Øk eller reduser antall flasker (goer aldri under 0). */
+/**
+ * Øk eller reduser antall flasker (goer aldri under 0). Justerer den første
+ * plasseringa; om vinen ikkje har nokon blir det oppretta ei ufordelt
+ * plassering. For vanlege vinar med eitt stad er dette uendra opplevd.
+ */
 export async function adjustQuantity(id: number, delta: number): Promise<void> {
   await db.transaction('rw', db.wines, async () => {
     const wine = await db.wines.get(id);
     if (wine) {
       const cloudId = await ensureWineCloudId(wine);
-      const next = Math.max(0, wine.quantity + delta);
-      await db.wines.update(id, { quantity: next, updatedAt: new Date().toISOString() });
+      const placements: WinePlacement[] = [...(wine.placements ?? [])];
+      if (placements.length === 0) {
+        if (delta > 0) placements.push({ quantity: delta });
+      } else {
+        const first = placements[0];
+        placements[0] = { ...first, quantity: Math.max(0, first.quantity + delta) };
+      }
+      await db.wines.update(id, { placements, updatedAt: new Date().toISOString() });
       await queueUpsert('wine', cloudId);
     }
+  });
+}
+
+/**
+ * Justerer antall flasker for ei bestemt plassering (indeks i placements[]).
+ * Brukt i vindetaljane der kvar stad har sine eigen kontrollar.
+ */
+export async function adjustPlacementQuantity(
+  wineId: number,
+  index: number,
+  delta: number,
+): Promise<void> {
+  await db.transaction('rw', db.wines, async () => {
+    const wine = await db.wines.get(wineId);
+    if (!wine) return;
+    const placements: WinePlacement[] = [...(wine.placements ?? [])];
+    if (index < 0 || index >= placements.length) return;
+    const cloudId = await ensureWineCloudId(wine);
+    placements[index] = {
+      ...placements[index],
+      quantity: Math.max(0, placements[index].quantity + delta),
+    };
+    await db.wines.update(wineId, { placements, updatedAt: new Date().toISOString() });
+    await queueUpsert('wine', cloudId);
+  });
+}
+
+/** Legg til ei ny plassering (stad + antall) for ein vin. */
+export async function addPlacement(
+  wineId: number,
+  placeId: number | undefined,
+  quantity: number,
+): Promise<void> {
+  await db.transaction('rw', db.wines, async () => {
+    const wine = await db.wines.get(wineId);
+    if (!wine) return;
+    const cloudId = await ensureWineCloudId(wine);
+    const placements: WinePlacement[] = [
+      ...(wine.placements ?? []),
+      { placeId, quantity: Math.max(0, quantity) },
+    ];
+    await db.wines.update(wineId, { placements, updatedAt: new Date().toISOString() });
+    await queueUpsert('wine', cloudId);
+  });
+}
+
+/** Fjerner ei plassering (indeks i placements[]) frå ein vin. */
+export async function removePlacement(wineId: number, index: number): Promise<void> {
+  await db.transaction('rw', db.wines, async () => {
+    const wine = await db.wines.get(wineId);
+    if (!wine) return;
+    const placements: WinePlacement[] = [...(wine.placements ?? [])];
+    if (index < 0 || index >= placements.length) return;
+    placements.splice(index, 1);
+    const cloudId = await ensureWineCloudId(wine);
+    await db.wines.update(wineId, { placements, updatedAt: new Date().toISOString() });
+    await queueUpsert('wine', cloudId);
   });
 }
 
@@ -151,16 +235,37 @@ export async function renameLocation(id: number, name: string): Promise<void> {
   await queueUpsert('location', cloudId);
 }
 
-/** Sletter et sted. Viner på stedet blir «Ikke angitt». */
+/**
+ * Sletter et sted. Plasseringa på det sletta stedet blir «Ikke angitt» med
+ * antallet intakt (samanslått med eventuelle andre ufordelte plasseringar),
+ * slik at flaskene ikkje gjekk tapt.
+ */
 export async function deleteLocation(id: number): Promise<void> {
   await db.transaction('rw', db.locations, db.wines, db.outbox, async () => {
     const loc = await db.locations.get(id);
-    const affected = await db.wines.where('placeId').equals(id).toArray();
+    const allWines = await db.wines.toArray();
+    const affected = allWines.filter((w) => (w.placements ?? []).some((p) => p.placeId === id));
     if (affected.length > 0) {
       const updated: Wine[] = [];
       for (const w of affected) {
-        const { placeId: _placeId, ...rest } = w;
-        const wine = rest as Wine;
+        const placements: WinePlacement[] = [];
+        let unassignedQty = 0;
+        for (const p of w.placements ?? []) {
+          if (p.placeId === id) {
+            unassignedQty += p.quantity;
+          } else {
+            placements.push({ ...p });
+          }
+        }
+        if (unassignedQty > 0) {
+          const existingUnassigned = placements.find((p) => p.placeId == null);
+          if (existingUnassigned) {
+            existingUnassigned.quantity += unassignedQty;
+          } else {
+            placements.push({ quantity: unassignedQty });
+          }
+        }
+        const wine: Wine = { ...w, placements };
         if (!wine.cloudId) wine.cloudId = newCloudId();
         updated.push(wine);
         await queueUpsert('wine', wine.cloudId);

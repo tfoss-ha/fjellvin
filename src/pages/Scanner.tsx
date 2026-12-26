@@ -5,7 +5,7 @@ import { BrowserMultiFormatReader } from '@zxing/browser';
 import { BarcodeFormat, DecodeHintType } from '@zxing/library';
 import { db, adjustQuantity, findByBarcode } from '../db/database';
 import { lookupBarcode } from '../lib/vinmonopolet';
-import type { VinmonopoletProduct } from '../types/wine';
+import { totalQuantity, type VinmonopoletProduct } from '../types/wine';
 import WineImage from '../components/WineImage';
 import { IconScan, IconPlus, IconCheck, IconX } from '../components/Icons';
 
@@ -215,7 +215,8 @@ export default function Scanner() {
                     <div className="min-w-0">
                       <div className="truncate font-semibold text-stone-100">{scannedWine.name}</div>
                       <div className="text-sm text-stone-400">
-                        {scannedWine.quantity} {scannedWine.quantity === 1 ? 'flaske' : 'flasker'}
+                        {totalQuantity(scannedWine)}{' '}
+                        {totalQuantity(scannedWine) === 1 ? 'flaske' : 'flasker'}
                       </div>
                     </div>
                   </div>
@@ -226,15 +227,15 @@ export default function Scanner() {
                   )}
                   <div className="mt-4 space-y-2">
                     <button
-                      onClick={() => void subtractOne(result.wineId, scannedWine.quantity)}
-                      disabled={scannedWine.quantity <= 0}
+                      onClick={() => void subtractOne(result.wineId, totalQuantity(scannedWine))}
+                      disabled={totalQuantity(scannedWine) <= 0}
                       className="w-full rounded-lg bg-wine py-2.5 text-sm font-medium text-white transition active:scale-[0.98] disabled:opacity-40"
                     >
                       Trekk fra 1
                     </button>
                     <div className="flex gap-2">
                       <button
-                        onClick={() => void addOne(result.wineId, scannedWine.quantity)}
+                        onClick={() => void addOne(result.wineId, totalQuantity(scannedWine))}
                         className="flex flex-1 items-center justify-center gap-2 rounded-lg border border-stone-700 py-2.5 text-sm text-stone-200"
                       >
                         <IconPlus className="h-4 w-4" /> Legg til 1 til

@@ -1,13 +1,28 @@
 import { useState, type ReactNode } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, adjustQuantity, updateWine, deleteWine } from '../db/database';
-import { wineTypeLabel, wineTypeColor } from '../types/wine';
+import {
+  db,
+  updateWine,
+  deleteWine,
+  adjustPlacementQuantity,
+  addPlacement,
+  removePlacement,
+} from '../db/database';
+import { wineTypeLabel, wineTypeColor, totalQuantity } from '../types/wine';
 import { formatNOK, formatDate } from '../lib/format';
 import WineImage from '../components/WineImage';
 import QuantityControl from '../components/QuantityControl';
 import RatingStars from '../components/RatingStars';
-import { IconPencil, IconTrash, IconChevronLeft, IconMapPin, IconTag } from '../components/Icons';
+import {
+  IconPencil,
+  IconTrash,
+  IconChevronLeft,
+  IconTag,
+  IconPlus,
+  IconX,
+  IconCheck,
+} from '../components/Icons';
 
 function Row({ label, value, icon }: { label: string; value: string; icon?: ReactNode }) {
   return (
@@ -76,7 +91,9 @@ export default function WineDetail() {
   }, [id]);
   const locations = useLiveQuery(() => db.locations.toArray(), []) ?? [];
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [moveOpen, setMoveOpen] = useState(false);
+  const [addPlaceOpen, setAddPlaceOpen] = useState(false);
+  const [newPlaceId, setNewPlaceId] = useState<number | null>(null);
+  const [newQty, setNewQty] = useState<number>(1);
 
   if (wine === undefined) {
     return <div className="p-8 text-center text-stone-400">Laster…</div>;
@@ -93,18 +110,20 @@ export default function WineDetail() {
   }
 
   const wineId = wine.id;
-  const totalValue = (wine.price ?? 0) * wine.quantity;
-  const placeName =
-    wine.placeId != null ? locations.find((l) => l.id === wine.placeId)?.name : undefined;
+  const totalQty = totalQuantity(wine);
+  const totalValue = (wine.price ?? 0) * totalQty;
 
   const handleDelete = async () => {
     await deleteWine(wineId);
     navigate('/viner', { replace: true });
   };
 
-  const handleMove = async (placeId: number) => {
-    await updateWine(wineId, { placeId });
-    setMoveOpen(false);
+  const handleAddPlace = async () => {
+    if (newPlaceId == null) return;
+    await addPlacement(wineId, newPlaceId, newQty);
+    setAddPlaceOpen(false);
+    setNewPlaceId(null);
+    setNewQty(1);
   };
 
   return (
@@ -148,19 +167,52 @@ export default function WineDetail() {
           )}
         </div>
 
-        <div className="mt-5 flex items-center justify-between rounded-xl border border-stone-800 bg-stone-900 p-4">
-          <div>
+        <div className="mt-5 rounded-xl border border-stone-800 bg-stone-900 p-4">
+          <div className="flex items-center justify-between">
             <div className="text-sm text-stone-400">Antall flasker</div>
-            {wine.price !== undefined && wine.price > 0 && (
-              <div className="mt-1 text-sm text-stone-300">
-                {formatNOK(wine.price)}/flaske
-                {wine.quantity > 0 && (
-                  <span className="text-stone-500"> · {formatNOK(totalValue)} totalt</span>
-                )}
-              </div>
-            )}
+            <div className="text-xl font-bold tabular-nums text-stone-100">{totalQty}</div>
           </div>
-          <QuantityControl quantity={wine.quantity} onAdjust={(d) => void adjustQuantity(wineId, d)} />
+          {wine.price !== undefined && wine.price > 0 && (
+            <div className="mt-1 text-sm text-stone-300">
+              {formatNOK(wine.price)}/flaske
+              {totalQty > 0 && (
+                <span className="text-stone-500"> · {formatNOK(totalValue)} totalt</span>
+              )}
+            </div>
+          )}
+          {(wine.placements ?? []).length > 0 && (
+            <div className="mt-3 space-y-2.5 border-t border-stone-800 pt-3">
+              {(wine.placements ?? []).map((p, i) => {
+                const placeName =
+                  p.placeId != null ? locations.find((l) => l.id === p.placeId)?.name : undefined;
+                return (
+                  <div key={i} className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 flex-1 truncate text-sm text-stone-300">
+                      {placeName ?? 'Ikke angitt'}
+                    </span>
+                    <QuantityControl
+                      quantity={p.quantity}
+                      onAdjust={(d) => void adjustPlacementQuantity(wineId, i, d)}
+                      compact
+                    />
+                    <button
+                      onClick={() => void removePlacement(wineId, i)}
+                      className="flex-shrink-0 rounded-lg bg-stone-800 p-2 text-stone-400"
+                      aria-label={`Fjern ${placeName ?? 'sted'}`}
+                    >
+                      <IconX className="h-4 w-4" />
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <button
+            onClick={() => setAddPlaceOpen(true)}
+            className="mt-3 flex w-full items-center justify-center gap-1.5 text-sm font-medium text-wine-light"
+          >
+            <IconPlus className="h-4 w-4" /> Legg til sted
+          </button>
         </div>
 
         <div className="mt-3 flex items-center justify-between rounded-xl border border-stone-800 bg-stone-900 p-4">
@@ -187,7 +239,6 @@ export default function WineDetail() {
           {wine.region && <Row label="Region" value={wine.region} />}
           {wine.country && <Row label="Land" value={wine.country} />}
           {wine.grapes && <Row label="Druer" value={wine.grapes} />}
-          {placeName && <Row label="Sted" value={placeName} icon={<IconMapPin className="h-4 w-4" />} />}
           {wine.location && <Row label="Plassering" value={wine.location} />}
           {wine.barcode && (
             <Row label="Strekkode" value={wine.barcode} icon={<IconTag className="h-4 w-4" />} />
@@ -195,13 +246,6 @@ export default function WineDetail() {
           {wine.articleNumber && <Row label="Artikkelnr." value={wine.articleNumber} />}
           <Row label="Registrert" value={formatDate(wine.createdAt)} />
         </dl>
-
-        <button
-          onClick={() => setMoveOpen(true)}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl border border-stone-800 bg-stone-900 py-3 text-sm font-medium text-stone-200"
-        >
-          <IconMapPin className="h-4 w-4 text-wine-light" /> Flytt til annet sted
-        </button>
 
         {wine.notes && (
           <div className="mt-3 rounded-xl border border-stone-800 bg-stone-900 p-4">
@@ -266,46 +310,73 @@ export default function WineDetail() {
         </div>
       )}
 
-      {moveOpen && (
+      {addPlaceOpen && (
         <div
           className="fixed inset-0 z-50 flex items-end justify-center bg-black/70"
-          onClick={() => setMoveOpen(false)}
+          onClick={() => setAddPlaceOpen(false)}
         >
           <div
             className="w-full max-w-lg rounded-t-2xl bg-stone-900 p-5 pb-8"
             onClick={(e) => e.stopPropagation()}
           >
-            <h2 className="text-lg font-bold">Flytt vin</h2>
+            <h2 className="text-lg font-bold">Legg til sted</h2>
             <p className="mt-1 truncate text-sm text-stone-400">{wine.name}</p>
-            <div className="mt-4 space-y-2">
-              {locations.length === 0 && (
-                <p className="text-sm text-stone-400">
-                  Ingen steder er opprettet ennå. Lag steder i Innstillinger.
-                </p>
-              )}
-              {locations.map((loc) => {
-                const isCurrent = loc.id === wine.placeId;
-                return (
-                  <button
-                    key={loc.id}
-                    disabled={isCurrent}
-                    onClick={() => void handleMove(loc.id!)}
-                    className={`flex w-full items-center justify-between rounded-xl border p-3.5 text-left transition ${
-                      isCurrent ? 'border-wine/40 bg-wine/10' : 'border-stone-700 active:scale-[0.98]'
-                    }`}
-                  >
-                    <span className={isCurrent ? 'text-stone-400' : 'text-stone-100'}>{loc.name}</span>
-                    {isCurrent && <span className="text-xs text-stone-500">Nåværende sted</span>}
-                  </button>
-                );
-              })}
+            {locations.length === 0 ? (
+              <p className="mt-4 text-sm text-stone-400">
+                Ingen steder er opprettet ennå. Lag steder i Innstillinger.
+              </p>
+            ) : (
+              <>
+                <div className="mt-4 space-y-2">
+                  {locations.map((loc) => (
+                    <button
+                      key={loc.id}
+                      onClick={() => setNewPlaceId(loc.id!)}
+                      className={`flex w-full items-center justify-between rounded-xl border p-3.5 text-left transition ${
+                        newPlaceId === loc.id
+                          ? 'border-wine/40 bg-wine/10'
+                          : 'border-stone-700 active:scale-[0.98]'
+                      }`}
+                    >
+                      <span className={newPlaceId === loc.id ? 'text-stone-100' : 'text-stone-300'}>
+                        {loc.name}
+                      </span>
+                      {newPlaceId === loc.id && <IconCheck className="h-4 w-4 text-wine-light" />}
+                    </button>
+                  ))}
+                </div>
+                <div className="mt-4">
+                  <label className="mb-1.5 block text-sm font-medium text-stone-300">
+                    Antall flasker
+                  </label>
+                  <input
+                    value={newQty}
+                    onChange={(e) =>
+                      setNewQty(
+                        e.target.value === '' ? 0 : Math.max(0, Math.round(Number(e.target.value))),
+                      )
+                    }
+                    className="w-full rounded-lg border border-stone-700 bg-stone-900 px-3 py-2.5 text-stone-100 focus:border-wine focus:outline-none"
+                    inputMode="numeric"
+                  />
+                </div>
+              </>
+            )}
+            <div className="mt-4 flex gap-2">
+              <button
+                onClick={() => setAddPlaceOpen(false)}
+                className="flex-1 rounded-xl border border-stone-700 py-2.5 text-stone-200"
+              >
+                Avbryt
+              </button>
+              <button
+                onClick={() => void handleAddPlace()}
+                disabled={newPlaceId == null}
+                className="flex-1 rounded-xl bg-wine py-2.5 font-medium text-white disabled:opacity-40"
+              >
+                Legg til
+              </button>
             </div>
-            <button
-              onClick={() => setMoveOpen(false)}
-              className="mt-4 w-full rounded-xl border border-stone-700 py-2.5 text-stone-200"
-            >
-              Lukk
-            </button>
           </div>
         </div>
       )}

@@ -5,7 +5,7 @@ import { db, addWine, updateWine } from '../db/database';
 import { WINE_TYPES, type Wine, type WineType, type VinmonopoletProduct } from '../types/wine';
 import { searchVinmonopolet } from '../lib/vinmonopolet';
 import WineImage from '../components/WineImage';
-import { IconSearch, IconX, IconCamera, IconChevronLeft } from '../components/Icons';
+import { IconSearch, IconX, IconCamera, IconChevronLeft, IconPlus } from '../components/Icons';
 
 interface ScannerState {
   product?: VinmonopoletProduct;
@@ -38,7 +38,7 @@ export default function WineForm() {
 
   const locations = useLiveQuery(() => db.locations.toArray(), []) ?? [];
 
-  const [form, setForm] = useState<Partial<Wine>>({ quantity: 1 });
+  const [form, setForm] = useState<Partial<Wine>>({ placements: [{ quantity: 1 }] });
   const [loading, setLoading] = useState(isEdit);
   const [saving, setSaving] = useState(false);
 
@@ -78,13 +78,38 @@ export default function WineForm() {
 
   useEffect(() => {
     if (isEdit && existing) {
-      setForm(existing);
+      setForm({ ...existing, placements: existing.placements ?? [{ quantity: 1 }] });
       setLoading(false);
     }
   }, [isEdit, existing]);
 
   const set = <K extends keyof Wine>(key: K, value: Wine[K]) =>
     setForm((f) => ({ ...f, [key]: value }));
+
+  // Plasseringar (sted + antall). Same vin kan ligge fleire stader samtidig.
+  const setPlacementPlace = (index: number, placeId: number | undefined) =>
+    setForm((f) => {
+      const ps = [...(f.placements ?? [])];
+      ps[index] = { ...ps[index], placeId };
+      return { ...f, placements: ps };
+    });
+
+  const setPlacementQty = (index: number, quantity: number) =>
+    setForm((f) => {
+      const ps = [...(f.placements ?? [])];
+      ps[index] = { ...ps[index], quantity };
+      return { ...f, placements: ps };
+    });
+
+  const addPlacementRow = () =>
+    setForm((f) => ({ ...f, placements: [...(f.placements ?? []), { quantity: 1 }] }));
+
+  const removePlacementRow = (index: number) =>
+    setForm((f) => {
+      const ps = [...(f.placements ?? [])];
+      ps.splice(index, 1);
+      return { ...f, placements: ps };
+    });
 
   const applyProduct = (p: VinmonopoletProduct) => {
     setForm((f) => ({
@@ -139,9 +164,11 @@ export default function WineForm() {
         country: form.country?.trim() || undefined,
         alcohol: form.alcohol,
         price: form.price,
-        quantity: Math.max(0, Math.round(form.quantity ?? 0)),
+        placements: (form.placements ?? []).map((p) => ({
+          placeId: p.placeId,
+          quantity: Math.max(0, Math.round(p.quantity ?? 0)),
+        })),
         location: form.location?.trim() || undefined,
-        placeId: form.placeId,
         barcode: form.barcode?.trim() || undefined,
         articleNumber: form.articleNumber?.trim() || undefined,
         productUrl: form.productUrl?.trim() || undefined,
@@ -327,50 +354,76 @@ export default function WineForm() {
             />
           </Field>
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Pris per flaske (kr)">
-            <input
-              value={form.price ?? ''}
-              onChange={(e) => set('price', e.target.value === '' ? undefined : Number(e.target.value))}
-              className={inputCls}
-              inputMode="decimal"
-            />
-          </Field>
-          <Field label="Antall flasker">
-            <input
-              value={form.quantity ?? 1}
-              onChange={(e) =>
-                set('quantity', e.target.value === '' ? 0 : Math.max(0, Math.round(Number(e.target.value))))
-              }
-              className={inputCls}
-              inputMode="numeric"
-            />
-          </Field>
-        </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Sted">
-            <select
-              value={form.placeId?.toString() ?? ''}
-              onChange={(e) => set('placeId', e.target.value ? Number(e.target.value) : undefined)}
-              className={inputCls}
+        <Field label="Pris per flaske (kr)">
+          <input
+            value={form.price ?? ''}
+            onChange={(e) => set('price', e.target.value === '' ? undefined : Number(e.target.value))}
+            className={inputCls}
+            inputMode="decimal"
+          />
+        </Field>
+        <Field label="Steder">
+          <div className="space-y-2">
+            {(form.placements ?? []).map((p, i) => (
+              <div key={i} className="flex items-center gap-2">
+                <select
+                  value={p.placeId?.toString() ?? ''}
+                  onChange={(e) =>
+                    setPlacementPlace(i, e.target.value ? Number(e.target.value) : undefined)
+                  }
+                  className={`${inputCls} min-w-0 flex-1`}
+                >
+                  <option value="">– Ikke angitt –</option>
+                  {locations.map((loc) => (
+                    <option key={loc.id} value={loc.id}>
+                      {loc.name}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  value={p.quantity}
+                  onChange={(e) =>
+                    setPlacementQty(
+                      i,
+                      e.target.value === '' ? 0 : Math.max(0, Math.round(Number(e.target.value))),
+                    )
+                  }
+                  className={`${inputCls} w-20 flex-shrink-0 text-center`}
+                  inputMode="numeric"
+                  aria-label="Antall flasker på dette stedet"
+                />
+                {(form.placements?.length ?? 0) > 1 && (
+                  <button
+                    type="button"
+                    onClick={() => removePlacementRow(i)}
+                    className="flex-shrink-0 rounded-lg bg-stone-800 p-2.5 text-stone-400"
+                    aria-label="Fjern sted"
+                  >
+                    <IconX className="h-4 w-4" />
+                  </button>
+                )}
+              </div>
+            ))}
+            <button
+              type="button"
+              onClick={addPlacementRow}
+              className="flex items-center gap-1.5 text-sm font-medium text-wine-light"
             >
-              <option value="">– Ikke angitt –</option>
-              {locations.map((loc) => (
-                <option key={loc.id} value={loc.id}>
-                  {loc.name}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Plassering">
-            <input
-              value={form.location ?? ''}
-              onChange={(e) => set('location', e.target.value)}
-              className={inputCls}
-              placeholder="Hylle A / kasse 2"
-            />
-          </Field>
-        </div>
+              <IconPlus className="h-4 w-4" /> Legg til sted
+            </button>
+          </div>
+          <p className="mt-1.5 text-xs text-stone-500">
+            Velg sted og antall. Du kan legge til flere steder for samme vin.
+          </p>
+        </Field>
+        <Field label="Plassering (hylle / kasse)">
+          <input
+            value={form.location ?? ''}
+            onChange={(e) => set('location', e.target.value)}
+            className={inputCls}
+            placeholder="Hylle A / kasse 2"
+          />
+        </Field>
         <Field label="Strekkode (EAN)">
           <input
             value={form.barcode ?? ''}

@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { useNavigate } from 'react-router-dom';
 import { db } from '../db/database';
-import { WINE_TYPES, type WineType } from '../types/wine';
+import { WINE_TYPES, totalQuantity, type WineType } from '../types/wine';
 import WineCard from '../components/WineCard';
 import Chip from '../components/Chip';
 import { IconPlus, IconSearch } from '../components/Icons';
@@ -18,13 +18,16 @@ export default function WineList() {
 
   const wines = useLiveQuery(() => db.wines.toArray(), []) ?? [];
   const locations = useLiveQuery(() => db.locations.toArray(), []) ?? [];
-  const hasUnassigned = wines.some((w) => w.placeId == null);
+  const hasUnassigned = wines.some((w) => (w.placements ?? []).some((p) => p.placeId == null));
 
   const filtered = useMemo(() => {
     let list = wines;
     if (typeFilter !== 'alle') list = list.filter((w) => w.wineType === typeFilter);
-    if (placeFilter === 'none') list = list.filter((w) => w.placeId == null);
-    else if (placeFilter !== 'alle') list = list.filter((w) => w.placeId === placeFilter);
+    // Ein vin kan ligge fleire stader; han visst når ei av plasseringane treffer.
+    if (placeFilter === 'none')
+      list = list.filter((w) => (w.placements ?? []).some((p) => p.placeId == null));
+    else if (placeFilter !== 'alle')
+      list = list.filter((w) => (w.placements ?? []).some((p) => p.placeId === placeFilter));
     const q = query.trim().toLowerCase();
     if (q) {
       list = list.filter((w) =>
@@ -35,7 +38,7 @@ export default function WineList() {
     }
     const sorted = [...list];
     if (sort === 'name') sorted.sort((a, b) => a.name.localeCompare(b.name, 'nb'));
-    else if (sort === 'quantity') sorted.sort((a, b) => b.quantity - a.quantity);
+    else if (sort === 'quantity') sorted.sort((a, b) => totalQuantity(b) - totalQuantity(a));
     else sorted.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     return sorted;
   }, [wines, query, typeFilter, placeFilter, sort]);

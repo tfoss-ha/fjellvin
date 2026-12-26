@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Link } from 'react-router-dom';
 import { db } from '../db/database';
-import { WINE_TYPES, type Wine } from '../types/wine';
+import { WINE_TYPES, totalQuantity, type Wine } from '../types/wine';
 import { formatNOK, formatNumber } from '../lib/format';
 import { isTotalHidden, setTotalHidden } from '../lib/settings';
 import { IconPlus, IconWine, IconEye, IconEyeOff } from '../components/Icons';
@@ -24,10 +24,11 @@ function computeStats(wines: Wine[]): Stats {
   let totalValue = 0;
   const byType = new Map<string, number>();
   for (const w of wines) {
-    totalBottles += w.quantity;
-    totalValue += (w.price ?? 0) * w.quantity;
+    const qty = totalQuantity(w);
+    totalBottles += qty;
+    totalValue += (w.price ?? 0) * qty;
     const t = w.wineType ?? 'anneat';
-    byType.set(t, (byType.get(t) ?? 0) + w.quantity);
+    byType.set(t, (byType.get(t) ?? 0) + qty);
   }
   return { totalBottles, totalValue, uniqueCount: wines.length, byType };
 }
@@ -35,11 +36,14 @@ function computeStats(wines: Wine[]): Stats {
 function computeByPlace(wines: Wine[]): Map<number | 'none', PlaceStats> {
   const map = new Map<number | 'none', PlaceStats>();
   for (const w of wines) {
-    const key = w.placeId ?? 'none';
-    const entry = map.get(key) ?? { bottles: 0, value: 0 };
-    entry.bottles += w.quantity;
-    entry.value += (w.price ?? 0) * w.quantity;
-    map.set(key, entry);
+    // Same vin kan ligge fleire stader; kvar plassering tel med for seg.
+    for (const p of w.placements ?? []) {
+      const key = p.placeId ?? 'none';
+      const entry = map.get(key) ?? { bottles: 0, value: 0 };
+      entry.bottles += p.quantity;
+      entry.value += (w.price ?? 0) * p.quantity;
+      map.set(key, entry);
+    }
   }
   return map;
 }

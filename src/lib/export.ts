@@ -1,8 +1,8 @@
 import { db, clearAll } from '../db/database';
-import type { Wine, Location } from '../types/wine';
+import type { Wine, Location, WinePlacement } from '../types/wine';
 
 const APP_TAG = 'FjellVin';
-const SCHEMA_VERSION = 3;
+const SCHEMA_VERSION = 4;
 
 export interface BackupFile {
   app: string;
@@ -65,14 +65,27 @@ async function importLocations(locations: Location[]): Promise<Map<number, numbe
   return idMap;
 }
 
-/** Fjerner tomt placeId og mapper eventuelle steder til nye ID-er. */
-function remapWine(w: Wine, idMap: Map<number, number>): Wine {
-  const { id: _id, placeId, ...rest } = w;
-  if (placeId != null) {
-    const mapped = idMap.get(placeId);
-    if (mapped != null) return { ...rest, placeId: mapped } as Wine;
+/**
+ * Normaliserer éin vin fra backup til nytt format og mapper steder til nye
+ * ID-er. Gamle backupar (før v4) har eins `quantity`/`placeId`; dei blir
+ * konverterte til ei eine plassering. Ukjende placeId blir «Ikke angitt».
+ */
+function remapWine(
+  w: Wine & { quantity?: number; placeId?: number },
+  idMap: Map<number, number>,
+): Wine {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { id: _id, quantity, placeId, placements, ...rest } = w;
+  let ps: WinePlacement[];
+  if (Array.isArray(placements) && placements.length > 0) {
+    ps = placements.map((p) =>
+      p.placeId != null ? { ...p, placeId: idMap.get(p.placeId) } : { ...p },
+    );
+  } else {
+    // Legacy-format: éin stad + éin antall
+    ps = [{ placeId: placeId != null ? idMap.get(placeId) : undefined, quantity: quantity ?? 0 }];
   }
-  return rest as Wine;
+  return { ...rest, placements: ps } as Wine;
 }
 
 /**

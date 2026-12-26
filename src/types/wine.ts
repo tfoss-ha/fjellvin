@@ -35,6 +35,17 @@ export function wineTypeColor(t?: WineType | string): string {
   return TYPE_MAP.get(t as WineType)?.color ?? '#57534e';
 }
 
+/**
+ * Éin stad ein vin kan lagrast på, med eigen antall flasker.
+ * `placeId` er undefined når vinen ligg «Ikke angitt» (ikkje knytt til eit stad).
+ */
+export interface WinePlacement {
+  /** ID på stedet (locations). Undefined = «Ikke angitt». */
+  placeId?: number;
+  /** Flaskeantal på dette stedet. */
+  quantity: number;
+}
+
 /** Ein vinflaske i kjelleren. */
 export interface Wine {
   id?: number;
@@ -50,11 +61,13 @@ export interface Wine {
   alcohol?: number;
   /** Kjøpspris per flaske i NOK. */
   price?: number;
-  quantity: number;
-  /** Hylle / kasse i kjelleren. */
+  /**
+   * Stader vinen finst på, med eigen antall per stad. Same vin kan dermed ligge
+   * fleire stader samtidig. Samla antall = summen av alle placement.quantity.
+   */
+  placements: WinePlacement[];
+  /** Hylle / kasse i kjelleren (fri tekst). */
   location?: string;
-  /** ID på stedet (locations) vinen oppbevares på. */
-  placeId?: number;
   barcode?: string;
   articleNumber?: string;
   /**lenk til produktssida i Vinmonopolet. */
@@ -71,6 +84,11 @@ export interface Wine {
   ratedAt?: string;
   createdAt: string;
   updatedAt: string;
+}
+
+/** Samna tal på flasker på tvers av alle stadane vinen ligg på. */
+export function totalQuantity(w: Wine): number {
+  return (w.placements ?? []).reduce((sum, p) => sum + (p.quantity ?? 0), 0);
 }
 
 /** Et sted viner oppbevares (f.eks. «Hyttakjelleren», «Stuehyllen»). */
