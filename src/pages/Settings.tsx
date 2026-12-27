@@ -391,7 +391,7 @@ export default function Settings() {
 
       <section className="rounded-xl border border-stone-800 bg-stone-900 p-4 text-sm text-stone-400">
         <h2 className="font-semibold text-stone-100">FjellVin</h2>
-        <p className="mt-1">Vinkjelleren på hytta · v1.2.0</p>
+        <p className="mt-1">Vinkjelleren på hytta · v1.2.1</p>
         <p className="mt-2">
           Data lagres lokalt på enheten (IndexedDB) og fungerer frakoblet internettilkobling.
           Valgfri deling med familien lagres i din egen iCloud.
