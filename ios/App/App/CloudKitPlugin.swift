@@ -280,6 +280,17 @@ class CloudKitPlugin: CAPPlugin, CAPBridgedPlugin {
 
             operation.fetchRecordZoneChangesCompletionBlock = { error in
                 if let error = error {
+                    // Aggregate partialFailure: CloudKit klarte ikkje å hente
+                    // nokre element i batchen (t.d. rekkordar sletta medan),
+                    // men rekkordblokene har allereie samla det som var
+                    // hentbart, og sona-blokken styrar runden vidare
+                    // (token/moreComing/retry mot utgått token). Skal ikkje
+                    // feile heile synken på det – sona-blokken avgjer om det
+                    // står bak ein verkeleg feil. Ellers ville vi forkasta
+                    // pågåande runder ogvist feilmelding til brukaren.
+                    if (error as? CKError)?.code == .partialFailure {
+                        return
+                    }
                     finish(error)
                 }
             }
